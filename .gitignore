@@ -1,0 +1,41 @@
+# Dependencies and build output
+backend/vendor/
+backend/node_modules/
+backend/public/build/
+backend/public/hot
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+
+# Environment and local databases
+.env
+backend/.env
+backend/.env.backup
+backend/.env.production
+frontend/.env
+frontend/.env.local
+backend/database/*.sqlite
+backend/database/*.sqlite-journal
+
+# Laravel runtime
+backend/storage/*.key
+backend/storage/logs/*
+!backend/storage/logs/.gitignore
+backend/storage/framework/cache/*
+!backend/storage/framework/cache/.gitignore
+backend/storage/framework/sessions/*
+!backend/storage/framework/sessions/.gitignore
+backend/storage/framework/views/*
+!backend/storage/framework/views/.gitignore
+backend/bootstrap/cache/*
+!backend/bootstrap/cache/.gitignore
+
+# Tooling and OS
+.phpunit.result.cache
+backend/.phpunit.cache/
+backend/.phpunit.result.cache
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
