@@ -26,7 +26,9 @@ dinozlink-web/
 
 ### Publisher
 
-- Register, login, logout, profil, dan ganti kata sandi.
+- Register, login, logout, profil, ganti kata sandi, verifikasi email, dan reset kata sandi via email.
+- 2FA TOTP khusus admin dengan recovery code sekali pakai.
+- Cloudflare Turnstile opsional untuk register/login/forgot-password bila site key dan secret key dikonfigurasi.
 - Buat/edit/hapus shortlink, alias khusus, judul, catatan, status, dan masa berlaku.
 - Validasi URL http/https, reserved slug, anti-loop domain sendiri, serta blokir host privat/loopback/metadata dasar.
 - Salin shortlink dan tampilkan QR code.
@@ -150,7 +152,7 @@ npm run typecheck
 npm run build
 ```
 
-Test backend mencakup auth session, ownership/IDOR shortlink, validasi URL/reserved alias, countdown/token/billable, duplikat/self-click, earning pending/konfirmasi, reservasi/refund withdrawal, idempotency ledger, otorisasi admin, dan report abuse.
+Test backend mencakup auth session, verifikasi email, reset kata sandi, 2FA admin, Turnstile opsional, ownership/IDOR shortlink, validasi URL/reserved alias, countdown/token/billable, duplikat/self-click, earning pending/konfirmasi, reservasi/refund withdrawal, idempotency ledger, otorisasi admin, dan report abuse.
 
 ## Konfigurasi penting
 
@@ -166,12 +168,16 @@ Test backend mencakup auth session, ownership/IDOR shortlink, validasi URL/reser
 | `DINOZLINK_AD_ADAPTER` | `null` atau `manual` |
 | `DINOZLINK_MANUAL_AD_SLOT_HTML` | HTML sponsor langsung tepercaya dari operator server |
 | `DINOZLINK_BLOCKED_DOMAINS` | Daftar domain tujuan terlarang, dipisah koma |
+| `DINOZLINK_REQUIRE_EMAIL_VERIFICATION` | Wajibkan email terverifikasi untuk fitur bisnis; aktifkan setelah SMTP teruji |
+| `DINOZLINK_REQUIRE_ADMIN_2FA` | Wajibkan 2FA untuk panel admin; aktifkan setelah admin enroll |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Kunci Cloudflare Turnstile backend; secret kosong berarti tidak diwajibkan |
+| `VITE_TURNSTILE_SITE_KEY` | Site key publik untuk widget frontend |
 
 ## Batasan MVP
 
 - Belum ada jaringan iklan aktif; CPM adalah contoh dan earning harus dikonfirmasi manual.
-- Belum ada email verification, reset password via email, 2FA, referral, API publik, custom domain, multi-currency, atau payout otomatis.
-- Anti-fraud masih dasar dan belum memakai GeoIP, ASN reputation, Safe Browsing, Turnstile, atau risk scoring lanjutan.
+- Belum ada referral, API publik, custom domain, multi-currency, atau payout otomatis. Verifikasi email/reset/2FA/Turnstile sudah tersedia, tetapi SMTP, enforcement produksi, dan Turnstile keys tetap harus dikonfigurasi operator.
+- Anti-fraud masih dasar dan belum memakai GeoIP, ASN reputation, Safe Browsing, atau risk scoring lanjutan.
 - Belum ada upload bukti transfer, KYC, rekonsiliasi CSV jaringan iklan, atau halaman CMS legal.
 - Produksi masih memerlukan domain redirect terpisah, HTTPS, backup/restore teruji, monitoring, kebijakan legal final, dan peninjauan kepatuhan Indonesia.
 
@@ -184,10 +190,18 @@ frontend sebagai `feature/frontend-*`, dan perubahan API + UI sebagai
 [`docs/BRANCHING.md`](docs/BRANCHING.md), sedangkan aturan kontribusi ada di
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
+## Dokumentasi lanjutan
+
+- [Validasi monetisasi dan ekonomi CPM](docs/MONETIZATION_VALIDATION.md) — shortlist jaringan/sponsor, risiko, model break-even, dan urutan uji. Belum ada akun jaringan yang didaftarkan.
+- [Keamanan akun v1.1](docs/ACCOUNT_SECURITY.md) — verifikasi email, reset kata sandi, 2FA admin, Turnstile, SMTP, dan urutan aktivasi enforcement.
+- [CI dan branch protection](docs/CI_BRANCH_PROTECTION.md) — workflow GitHub Actions dan rekomendasi setting solo developer.
+- [Runbook deployment VPS dual-domain](docs/deployment/README.md) — Nginx/PHP-FPM/MySQL/HTTPS/backup/rollback; belum ada domain/VPS yang dibeli atau server yang di-deploy.
+- [Cek domain 26 Desember 2026](docs/deployment/domain-check-2026-12-26.md) — sinyal DNS/RDAP publik, bukan jaminan ketersediaan/harga.
+
 ## Roadmap berikutnya
 
-1. Validasi jaringan iklan/sponsor langsung dan ekonomi CPM Indonesia.
+1. Putuskan kategori iklan, jaringan pertama, metode payout, dan daftar sponsor langsung; lalu uji monetisasi dengan persetujuan tertulis jaringan.
 2. Rekonsiliasi pendapatan, reversal earning, dan cadangan invalid traffic.
-3. Email verification, reset password, 2FA admin, dan Turnstile.
-4. GeoIP, Safe Browsing/URLhaus, risk scoring, dan banding fraud.
-5. Referral, API publik, custom domain, analytics lanjutan, dan deployment VPS dual-domain.
+3. GeoIP, Safe Browsing/URLhaus, risk scoring, dan banding fraud.
+4. Referral, API publik, custom domain, dan analytics lanjutan.
+5. Beli domain/VPS, konfigurasi SMTP/Turnstile, lalu deployment produksi mengikuti runbook.

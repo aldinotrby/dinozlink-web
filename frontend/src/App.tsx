@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   BarChart3,
   LayoutDashboard,
@@ -16,11 +16,13 @@ import {
 import { api, jsonBody } from './api'
 import type { User } from './types'
 import { AdminPage } from './adminPage'
+import { TurnstileWidget, useSecurityConfig } from './security'
 import { DashboardPage, LinksPage, SettingsPage, WalletPage, WithdrawalsPage } from './userPages'
 import {
   Card,
   ErrorBox,
   Loading,
+  SuccessBox,
   inputClass,
   labelClass,
   primaryButtonClass,
@@ -92,20 +94,46 @@ function LoginPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) => vo
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [turnstileReset, setTurnstileReset] = useState(0)
+  const [twoFactorRequired, setTwoFactorRequired] = useState(false)
+  const [twoFactorCode, setTwoFactorCode] = useState('')
+  const securityConfig = useSecurityConfig()
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     setSaving(true)
     setError('')
     try {
-      const response = await api<{ user: User }>('/api/auth/login', {
+      if (twoFactorRequired) {
+        const response = await api<{ user: User }>('/api/auth/two-factor-challenge', {
+          method: 'POST',
+          body: jsonBody(
+            twoFactorCode.trim().length > 6
+              ? { recovery_code: twoFactorCode.trim() }
+              : { code: twoFactorCode.trim() },
+          ),
+        })
+        onLogin(response.data.user)
+        navigate('/dashboard', { replace: true })
+        return
+      }
+
+      const response = await api<{ user: User | null; two_factor_required?: boolean }>('/api/auth/login', {
         method: 'POST',
-        body: jsonBody({ email, password }),
+        body: jsonBody({ email, password, turnstile_token: turnstileToken }),
       })
+      if (response.data.two_factor_required) {
+        setTwoFactorRequired(true)
+        setPassword('')
+        return
+      }
+      if (!response.data.user) throw new Error('Login gagal.')
       onLogin(response.data.user)
       navigate('/dashboard', { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login gagal.')
+      setTurnstileReset((value) => value + 1)
     } finally {
       setSaving(false)
     }
@@ -116,7 +144,17 @@ function LoginPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) => vo
       <h2 className="text-2xl font-black tracking-tight text-slate-950 dark:text-white">Masuk ke DinozLink</h2>
       <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">Gunakan akun publisher atau admin Anda.</p>
       {error && <div className="mt-5"><ErrorBox message={error} /></div>}
+      {twoFactorRequired && (
+        <div className="mt-5"><SuccessBox message="Kata sandi benar. Masukkan kode 6 digit dari aplikasi autentikator, atau satu recovery code." /></div>
+      )}
       <form className="mt-6 space-y-4" onSubmit={submit}>
+        {twoFactorRequired ? (
+          <div>
+            <label className={labelClass} htmlFor="login-two-factor-code">Kode autentikator / recovery code</label>
+            <input id="login-two-factor-code" className={inputClass} autoComplete="one-time-code" required autoFocus value={twoFactorCode} onChange={(e) => setTwoFactorCode(e.target.value)} placeholder="123456" />
+          </div>
+        ) : (
+          <>
         <div>
           <label className={labelClass} htmlFor="login-email">Email</label>
           <input id="login-email" className={inputClass} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@email.com" />
@@ -125,7 +163,13 @@ function LoginPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) => vo
           <label className={labelClass} htmlFor="login-password">Kata sandi</label>
           <input id="login-password" className={inputClass} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Kata sandi Anda" />
         </div>
-        <button className={`${primaryButtonClass} w-full`} disabled={saving}>{saving ? 'Memproses...' : 'Masuk'}</button>
+        <div className="text-right">
+          <Link className="text-sm font-extrabold text-violet-700 dark:text-violet-300" to="/forgot-password">Lupa kata sandi?</Link>
+        </div>
+        <TurnstileWidget config={securityConfig} action="login" onToken={setTurnstileToken} resetKey={turnstileReset} />
+          </>
+        )}
+        <button className={`${primaryButtonClass} w-full`} disabled={saving}>{saving ? 'Memproses...' : twoFactorRequired ? 'Verifikasi dan masuk' : 'Masuk'}</button>
       </form>
       <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
         Belum punya akun? <Link className="font-extrabold text-violet-700 dark:text-violet-300" to="/register">Daftar</Link>
@@ -139,6 +183,9 @@ function RegisterPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) =>
   const [form, setForm] = useState({ name: '', email: '', password: '', password_confirmation: '' })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [turnstileReset, setTurnstileReset] = useState(0)
+  const securityConfig = useSecurityConfig()
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -147,12 +194,13 @@ function RegisterPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) =>
     try {
       const response = await api<{ user: User }>('/api/auth/register', {
         method: 'POST',
-        body: jsonBody(form),
+        body: jsonBody({ ...form, turnstile_token: turnstileToken }),
       })
       onLogin(response.data.user)
       navigate('/dashboard', { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Pendaftaran gagal.')
+      setTurnstileReset((value) => value + 1)
     } finally {
       setSaving(false)
     }
@@ -180,11 +228,137 @@ function RegisterPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) =>
           <label className={labelClass} htmlFor="register-confirmation">Ulangi kata sandi</label>
           <input id="register-confirmation" className={inputClass} type="password" autoComplete="new-password" required value={form.password_confirmation} onChange={(e) => setForm({ ...form, password_confirmation: e.target.value })} placeholder="Ulangi kata sandi" />
         </div>
+        <TurnstileWidget config={securityConfig} action="register" onToken={setTurnstileToken} resetKey={turnstileReset} />
         <button className={`${primaryButtonClass} w-full`} disabled={saving}>{saving ? 'Membuat akun...' : 'Daftar sekarang'}</button>
       </form>
       <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
         Sudah punya akun? <Link className="font-extrabold text-violet-700 dark:text-violet-300" to="/login">Masuk</Link>
       </p>
+    </AuthShell>
+  )
+}
+
+
+function ForgotPasswordPage({ dark, toggleTheme }: { dark: boolean; toggleTheme: () => void }) {
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [turnstileReset, setTurnstileReset] = useState(0)
+  const securityConfig = useSecurityConfig()
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setMessage('')
+    try {
+      const response = await api<null>('/api/auth/forgot-password', {
+        method: 'POST',
+        body: jsonBody({ email, turnstile_token: turnstileToken }),
+      })
+      setMessage(response.message ?? 'Bila email terdaftar, tautan reset telah dikirim.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Permintaan reset gagal.')
+      setTurnstileReset((value) => value + 1)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <AuthShell dark={dark} toggleTheme={toggleTheme}>
+      <h2 className="text-2xl font-black tracking-tight text-slate-950 dark:text-white">Lupa kata sandi?</h2>
+      <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">Masukkan email akun Anda. Kami akan mengirim tautan reset bila email tersebut terdaftar.</p>
+      {message && <div className="mt-5"><SuccessBox message={message} /></div>}
+      {error && <div className="mt-5"><ErrorBox message={error} /></div>}
+      <form className="mt-6 space-y-4" onSubmit={submit}>
+        <div>
+          <label className={labelClass} htmlFor="forgot-email">Email</label>
+          <input id="forgot-email" className={inputClass} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@email.com" />
+        </div>
+        <TurnstileWidget config={securityConfig} action="forgot_password" onToken={setTurnstileToken} resetKey={turnstileReset} />
+        <button className={`${primaryButtonClass} w-full`} disabled={saving}>{saving ? 'Mengirim...' : 'Kirim tautan reset'}</button>
+      </form>
+      <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+        Ingat kata sandi? <Link className="font-extrabold text-violet-700 dark:text-violet-300" to="/login">Masuk</Link>
+      </p>
+    </AuthShell>
+  )
+}
+
+function ResetPasswordPage({ dark, toggleTheme }: { dark: boolean; toggleTheme: () => void }) {
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const [form, setForm] = useState({
+    token: searchParams.get('token') ?? '',
+    email: searchParams.get('email') ?? '',
+    password: '',
+    password_confirmation: '',
+  })
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    try {
+      const response = await api<null>('/api/auth/reset-password', {
+        method: 'POST',
+        body: jsonBody(form),
+      })
+      setMessage(response.message ?? 'Kata sandi berhasil direset.')
+      window.setTimeout(() => navigate('/login', { replace: true }), 1200)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Reset kata sandi gagal.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <AuthShell dark={dark} toggleTheme={toggleTheme}>
+      <h2 className="text-2xl font-black tracking-tight text-slate-950 dark:text-white">Buat kata sandi baru</h2>
+      <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">Gunakan minimal 8 karakter dengan huruf dan angka.</p>
+      {message && <div className="mt-5"><SuccessBox message={message} /></div>}
+      {error && <div className="mt-5"><ErrorBox message={error} /></div>}
+      <form className="mt-6 space-y-4" onSubmit={submit}>
+        <div>
+          <label className={labelClass} htmlFor="reset-email">Email</label>
+          <input id="reset-email" className={inputClass} type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        </div>
+        <div>
+          <label className={labelClass} htmlFor="reset-password">Kata sandi baru</label>
+          <input id="reset-password" className={inputClass} type="password" autoComplete="new-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+        </div>
+        <div>
+          <label className={labelClass} htmlFor="reset-confirmation">Ulangi kata sandi baru</label>
+          <input id="reset-confirmation" className={inputClass} type="password" autoComplete="new-password" required value={form.password_confirmation} onChange={(e) => setForm({ ...form, password_confirmation: e.target.value })} />
+        </div>
+        <button className={`${primaryButtonClass} w-full`} disabled={saving || !form.token}>{saving ? 'Mereset...' : 'Reset kata sandi'}</button>
+        {!form.token && <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">Token reset tidak ditemukan. Buka tautan dari email Anda.</p>}
+      </form>
+    </AuthShell>
+  )
+}
+
+function VerifyEmailPage({ dark, toggleTheme }: { dark: boolean; toggleTheme: () => void }) {
+  const [searchParams] = useSearchParams()
+  const success = searchParams.get('status') === 'success'
+  return (
+    <AuthShell dark={dark} toggleTheme={toggleTheme}>
+      <h2 className="text-2xl font-black tracking-tight text-slate-950 dark:text-white">
+        {success ? 'Email berhasil diverifikasi' : 'Tautan verifikasi tidak valid'}
+      </h2>
+      <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
+        {success
+          ? 'Akun DinozLink Anda sekarang sudah terverifikasi. Silakan masuk ke dashboard.'
+          : 'Tautan mungkin sudah kedaluwarsa atau pernah digunakan. Login lalu kirim ulang email verifikasi dari menu Pengaturan.'}
+      </p>
+      <Link className={`${primaryButtonClass} mt-6 w-full`} to="/login">Masuk ke DinozLink</Link>
     </AuthShell>
   )
 }
@@ -283,7 +457,15 @@ function AppLayout({
             })}
           </nav>
         </header>
-        <main className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8 lg:py-9">{children}</main>
+        <main className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
+          {!user.email_verified && (
+            <div className="mb-6 rounded-3xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
+              <strong>Email belum terverifikasi.</strong> Periksa inbox Anda, atau kirim ulang tautan verifikasi dari{' '}
+              <Link className="font-black underline" to="/settings">Pengaturan → Keamanan akun</Link>.
+            </div>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   )
@@ -338,6 +520,9 @@ export default function App() {
         path="/register"
         element={user ? <Navigate to="/dashboard" replace /> : <RegisterPage onLogin={setUser} dark={dark} toggleTheme={toggle} />}
       />
+      <Route path="/forgot-password" element={<ForgotPasswordPage dark={dark} toggleTheme={toggle} />} />
+      <Route path="/reset-password" element={<ResetPasswordPage dark={dark} toggleTheme={toggle} />} />
+      <Route path="/verify-email" element={<VerifyEmailPage dark={dark} toggleTheme={toggle} />} />
       <Route
         path="/*"
         element={

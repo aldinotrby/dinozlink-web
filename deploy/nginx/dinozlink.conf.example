@@ -1,0 +1,264 @@
+# DinozLink dual-domain Nginx vhosts (template).
+#
+# PLACEHOLDERS — replace before installing:
+#   __APP_DOMAIN__    e.g. dinozlink.com   (landing + dashboard subdomain)
+#   __SHORT_DOMAIN__  e.g. dinozlink.link  (public shortlink/redirect domain)
+# Example render:
+#   sed -e 's/__APP_DOMAIN__/dinozlink.com/g' \
+#       -e 's/__SHORT_DOMAIN__/dinozlink.link/g' \
+#       deploy/nginx/dinozlink.conf.example \
+#     | sudo tee /etc/nginx/sites-available/dinozlink.conf >/dev/null
+#   sudo ln -s /etc/nginx/sites-available/dinozlink.conf /etc/nginx/sites-enabled/
+#   sudo nginx -t && sudo systemctl reload nginx
+#
+# Topology (one VPS, one Laravel backend, three public faces):
+#   https://__APP_DOMAIN__        Laravel landing / legal / report-abuse
+#   https://app.__APP_DOMAIN__    React dashboard (static) + /api + /sanctum
+#                                 same-origin, so Sanctum cookie auth works
+#                                 without CORS or cross-site cookies
+#   https://__SHORT_DOMAIN__      ONLY /{code} interstitial + /{code}/continue
+#                                 (API, dashboard and legal pages are NOT
+#                                 exposed here, so a flagged/blocked short
+#                                 domain never takes the dashboard with it)
+#
+# TLS: the ssl_certificate paths below assume Certbot. If you use
+# `certbot --nginx`, Certbot rewrites these blocks itself; if you use
+# Cloudflare Origin CA certificates, point the paths at the origin cert/key
+# instead. See docs/deployment/README.md, section HTTPS.
+#
+# Requires deploy/nginx/dinozlink-rate-limit.conf.example installed in
+# /etc/nginx/conf.d/ (limit_req_zone definitions live in http {} context).
+
+# ---------------------------------------------------------------------------
+# Shared PHP-FPM upstream (pool: deploy/php-fpm/dinozlink-pool.conf.example)
+# ---------------------------------------------------------------------------
+upstream dinozlink_php {
+    server unix:/run/php/php8.3-fpm-dinozlink.sock;
+}
+
+# ---------------------------------------------------------------------------
+# HTTP -> HTTPS for every public name, plus ACME challenge for Certbot
+# ---------------------------------------------------------------------------
+server {
+    listen 80;
+    listen [::]:80;
+    server_name __APP_DOMAIN__ www.__APP_DOMAIN__ app.__APP_DOMAIN__
+                __SHORT_DOMAIN__ www.__SHORT_DOMAIN__;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# ---------------------------------------------------------------------------
+# www -> apex redirects (HTTPS)
+# ---------------------------------------------------------------------------
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name www.__APP_DOMAIN__;
+
+    ssl_certificate     /etc/letsencrypt/live/__APP_DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__APP_DOMAIN__/privkey.pem;
+
+    return 301 https://__APP_DOMAIN__$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name www.__SHORT_DOMAIN__;
+
+    ssl_certificate     /etc/letsencrypt/live/__SHORT_DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__SHORT_DOMAIN__/privkey.pem;
+
+    return 301 https://__SHORT_DOMAIN__$request_uri;
+}
+
+# ---------------------------------------------------------------------------
+# 1) Landing domain: Laravel web routes only (/, /legal/*, /report-abuse)
+# ---------------------------------------------------------------------------
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name __APP_DOMAIN__;
+
+    ssl_certificate     /etc/letsencrypt/live/__APP_DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__APP_DOMAIN__/privkey.pem;
+
+    root /var/www/dinozlink/current/backend/public;
+    index index.php;
+
+    charset utf-8;
+    client_max_body_size 2m;
+
+    access_log /var/log/nginx/dinozlink-app.access.log;
+    error_log  /var/log/nginx/dinozlink-app.error.log;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    # Enable HSTS only after HTTPS is verified working on every subdomain.
+    # add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    limit_conn dinozlink_conn 50;
+
+    # Dashboard and API live on app.__APP_DOMAIN__, not here.
+    location ~ ^/(api|sanctum)(/|$) {
+        return 404;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location = /favicon.ico { access_log off; log_not_found off; }
+    location = /robots.txt  { access_log off; log_not_found off; }
+
+    location ~ \.php$ {
+        fastcgi_pass dinozlink_php;
+        fastcgi_index index.php;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_read_timeout 60s;
+    }
+
+    # Never serve dotfiles (.env, .git, ...) except ACME challenges.
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+}
+
+# ---------------------------------------------------------------------------
+# 2) Dashboard domain: React SPA (static) + Laravel API same-origin
+# ---------------------------------------------------------------------------
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name app.__APP_DOMAIN__;
+
+    ssl_certificate     /etc/letsencrypt/live/__APP_DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__APP_DOMAIN__/privkey.pem;
+
+    # Vite build output of frontend/ (see deploy/scripts/deploy.sh).
+    root /var/www/dinozlink/current/frontend/dist;
+    index index.html;
+
+    charset utf-8;
+    client_max_body_size 2m;
+
+    access_log /var/log/nginx/dinozlink-dashboard.access.log;
+    error_log  /var/log/nginx/dinozlink-dashboard.error.log;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    # add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    limit_conn dinozlink_conn 50;
+
+    # Auth endpoints get a stricter rate limit than the rest of the API.
+    location ~ ^/api/auth/(login|register|forgot-password|reset-password|two-factor-challenge)$ {
+        limit_req zone=dinozlink_auth burst=10 nodelay;
+        include /etc/nginx/snippets/dinozlink-laravel.conf;
+    }
+
+    # API, Sanctum CSRF cookie endpoint, and Laravel health check (/up).
+    location ~ ^/(api|sanctum)(/|$) {
+        limit_req zone=dinozlink_api burst=60 nodelay;
+        include /etc/nginx/snippets/dinozlink-laravel.conf;
+    }
+
+    location = /up {
+        access_log off;
+        include /etc/nginx/snippets/dinozlink-laravel.conf;
+    }
+
+    # Hashed Vite assets can be cached aggressively.
+    location /assets/ {
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    # SPA fallback: unknown paths are client-side routes.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+}
+
+# ---------------------------------------------------------------------------
+# 3) Shortlink domain: interstitial + continue ONLY.
+#    Everything else (API, legal, dashboard, health) is refused here so the
+#    redirect domain exposes the smallest possible surface and can be
+#    rotated/replaced without touching the application domain.
+# ---------------------------------------------------------------------------
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name __SHORT_DOMAIN__;
+
+    ssl_certificate     /etc/letsencrypt/live/__SHORT_DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__SHORT_DOMAIN__/privkey.pem;
+
+    root /var/www/dinozlink/current/backend/public;
+    index index.php;
+
+    charset utf-8;
+    client_max_body_size 64k;
+
+    access_log /var/log/nginx/dinozlink-short.access.log;
+    error_log  /var/log/nginx/dinozlink-short.error.log;
+
+    add_header X-Content-Type-Options nosniff always;
+    # Interstitial must not be framed by third parties (clickjacking).
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
+    # Shortlink pages must never be indexed or cached by shared caches:
+    # countdown tokens and per-visitor state are in the response.
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    # add_header Strict-Transport-Security "max-age=31536000" always;
+
+    limit_conn dinozlink_conn 50;
+
+    # Bare domain goes to the landing page.
+    location = / {
+        return 302 https://__APP_DOMAIN__/;
+    }
+
+    # Static assets used by the interstitial Blade view, if any.
+    # (Trailing slash required so a short code like "cssabc" is not shadowed.)
+    location ~ ^/(css|js|images)/ {
+        try_files $uri =404;
+        expires 7d;
+    }
+    location = /favicon.ico { access_log off; log_not_found off; }
+    location = /robots.txt  { access_log off; log_not_found off; }
+
+    # The only dynamic routes on this domain, mirroring routes/web.php:
+    #   GET  /{code}           interstitial countdown
+    #   POST /{code}/continue  token check + redirect to destination
+    location ~ ^/[A-Za-z0-9][A-Za-z0-9_-]{2,63}(/continue)?$ {
+        limit_req zone=dinozlink_short burst=60 nodelay;
+        # No try_files here: the snippet always executes the Laravel front
+        # controller with the original REQUEST_URI (/{code} or /{code}/continue).
+        include /etc/nginx/snippets/dinozlink-laravel.conf;
+    }
+
+    location / {
+        return 404;
+    }
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+}

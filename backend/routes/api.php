@@ -9,8 +9,15 @@ use App\Http\Controllers\Api\WalletController;
 use App\Http\Controllers\Api\WithdrawalController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/auth/security-config', [AuthController::class, 'securityConfig']);
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/auth/two-factor-challenge', [AuthController::class, 'twoFactorChallenge'])->middleware('throttle:5,1');
+Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
+Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:10,1');
+Route::get('/auth/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
+    ->middleware(['signed', 'throttle:10,1'])
+    ->name('verification.verify');
 Route::post('/abuse-reports', [AbuseReportController::class, 'store'])->middleware('throttle:10,1');
 
 Route::middleware(['auth:sanctum'])->group(function (): void {
@@ -19,6 +26,14 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
 
     Route::middleware(['active.user'])->group(function (): void {
         Route::patch('/auth/profile', [AuthController::class, 'updateProfile']);
+        Route::post('/auth/email/verification-notification', [AuthController::class, 'resendVerification'])
+            ->middleware('throttle:3,1');
+        Route::post('/auth/two-factor/enroll', [AuthController::class, 'enrollTwoFactor'])->middleware('throttle:10,1');
+        Route::post('/auth/two-factor/confirm', [AuthController::class, 'confirmTwoFactor'])->middleware('throttle:10,1');
+        Route::post('/auth/two-factor/recovery-codes', [AuthController::class, 'regenerateRecoveryCodes'])->middleware('throttle:10,1');
+        Route::delete('/auth/two-factor', [AuthController::class, 'disableTwoFactor'])->middleware('throttle:10,1');
+
+        Route::middleware(['verified.when-required'])->group(function (): void {
         Route::get('/dashboard', DashboardController::class);
 
         Route::get('/shortlinks', [ShortlinkController::class, 'index']);
@@ -32,7 +47,7 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::post('/withdrawals', [WithdrawalController::class, 'store']);
         Route::post('/withdrawals/{publicId}/cancel', [WithdrawalController::class, 'cancel']);
 
-        Route::middleware(['admin'])->prefix('admin')->group(function (): void {
+        Route::middleware(['admin', 'admin.two-factor'])->prefix('admin')->group(function (): void {
             Route::get('/overview', [AdminController::class, 'overview']);
             Route::get('/users', [AdminController::class, 'users']);
             Route::patch('/users/{publicId}/status', [AdminController::class, 'updateUserStatus']);
@@ -45,6 +60,7 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
             Route::patch('/settings', [AdminController::class, 'updateSettings']);
             Route::get('/abuse-reports', [AdminController::class, 'abuseReports']);
             Route::patch('/abuse-reports/{publicId}', [AdminController::class, 'updateAbuseReport']);
+        });
         });
     });
 });

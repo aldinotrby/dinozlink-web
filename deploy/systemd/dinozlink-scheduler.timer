@@ -1,0 +1,14 @@
+# Runs dinozlink-scheduler.service every minute (Laravel scheduler tick).
+# Install to: /etc/systemd/system/dinozlink-scheduler.timer
+
+[Unit]
+Description=Run DinozLink Laravel scheduler every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=5s
+Persistent=true
+Unit=dinozlink-scheduler.service
+
+[Install]
+WantedBy=timers.target

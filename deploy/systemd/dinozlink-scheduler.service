@@ -1,0 +1,30 @@
+# DinozLink Laravel scheduler tick (oneshot, driven by the .timer unit).
+# Install to: /etc/systemd/system/dinozlink-scheduler.service
+#             /etc/systemd/system/dinozlink-scheduler.timer
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now dinozlink-scheduler.timer
+#
+# Note: routes/console.php currently defines no scheduled tasks; the timer is
+# prepared so the first scheduled command works without new infrastructure.
+# Alternative without systemd: a cron line for user dinozlink:
+#   * * * * * cd /var/www/dinozlink/current/backend && php artisan schedule:run >> /dev/null 2>&1
+
+[Unit]
+Description=DinozLink Laravel scheduler (schedule:run)
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+Type=oneshot
+User=dinozlink
+Group=dinozlink
+WorkingDirectory=/var/www/dinozlink/current/backend
+ExecStart=/usr/bin/php artisan schedule:run
+StandardOutput=append:/var/log/dinozlink/scheduler.log
+StandardError=append:/var/log/dinozlink/scheduler.log
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/www/dinozlink /var/log/dinozlink
