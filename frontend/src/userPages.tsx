@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import { api, jsonBody } from './api'
+import { AccountSecurityCard } from './security'
 import type { DashboardData, Shortlink, User, WalletData, Withdrawal } from './types'
 import {
   Badge,
@@ -719,6 +720,7 @@ export function SettingsPage({ user, onUserChange }: { user: User; onUserChange:
           </div>
         </form>
       </Card>
+      <AccountSecurityCard user={user} onUserChange={onUserChange} />
       <Card className="mt-5 max-w-3xl">
         <div className="flex gap-3">
           <Link2 className="mt-1 h-5 w-5 shrink-0 text-violet-600 dark:text-violet-300" />

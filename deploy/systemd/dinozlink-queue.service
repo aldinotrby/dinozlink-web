@@ -1,0 +1,38 @@
+# DinozLink queue worker (Laravel database queue).
+# Install to: /etc/systemd/system/dinozlink-queue.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now dinozlink-queue.service
+#
+# Note: the MVP currently dispatches no queued jobs; this worker is prepared
+# so mail/notifications can be queued later without new infrastructure.
+# deploy.sh restarts this unit after switching releases (queue:restart
+# semantics via systemctl restart) so workers never run stale code.
+
+[Unit]
+Description=DinozLink Laravel queue worker
+After=network.target mysql.service php8.3-fpm.service
+Wants=mysql.service
+
+[Service]
+Type=simple
+User=dinozlink
+Group=dinozlink
+WorkingDirectory=/var/www/dinozlink/current/backend
+ExecStart=/usr/bin/php artisan queue:work database --queue=default --sleep=3 --tries=3 --timeout=90 --max-time=3600
+ExecStop=/bin/kill -TERM $MAINPID
+Restart=always
+RestartSec=5
+# Give a running job time to finish on stop/restart before SIGKILL.
+TimeoutStopSec=100
+StandardOutput=append:/var/log/dinozlink/queue.log
+StandardError=append:/var/log/dinozlink/queue.log
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/www/dinozlink /var/log/dinozlink
+
+[Install]
+WantedBy=multi-user.target
