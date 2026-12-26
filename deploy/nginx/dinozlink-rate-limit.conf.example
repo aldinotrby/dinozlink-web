@@ -1,0 +1,24 @@
+# Rate-limit zones for DinozLink.
+# Install to: /etc/nginx/conf.d/dinozlink-rate-limit.conf
+# (must live in the http {} context, NOT inside a server {} block)
+#
+# $binary_remote_addr is the real client IP only when Nginx sees the client
+# directly (Certbot/DNS-only mode) or when the real_ip module is configured
+# for Cloudflare. See docs/deployment/README.md, section HTTPS.
+
+# Interstitial page + continue POST on the shortlink domain.
+# Laravel also throttles these routes (120/min show, 60/min continue);
+# this is a cheaper first line of defence in front of PHP-FPM.
+limit_req_zone $binary_remote_addr zone=dinozlink_short:10m rate=30r/s;
+
+# Auth endpoints (login/register) on the dashboard domain.
+limit_req_zone $binary_remote_addr zone=dinozlink_auth:10m rate=5r/s;
+
+# General API traffic on the dashboard domain.
+limit_req_zone $binary_remote_addr zone=dinozlink_api:10m rate=30r/s;
+
+# Concurrent connections per IP (slow-loris / connection floods).
+limit_conn_zone $binary_remote_addr zone=dinozlink_conn:10m;
+
+# Hide Nginx version. Also belongs in http {} context.
+server_tokens off;
