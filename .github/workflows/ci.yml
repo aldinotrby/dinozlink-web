@@ -1,0 +1,257 @@
+# CI DinozLink — backend Laravel (PHP 8.3/8.4) + frontend React (Node 20/22).
+#
+# Strategi path filter:
+#   Workflow SELALU terpicu (tidak ada `paths:` di level trigger). Job
+#   `changes` mendeteksi folder yang berubah; job backend/frontend di-skip
+#   bila foldernya tidak tersentuh. Job terakhir `CI gate` selalu jalan dan
+#   menjadi satu-satunya required status check di branch protection.
+#   Dengan cara ini PR docs-only tidak pernah macet di status
+#   "Expected — Waiting for status to be reported" (masalah klasik bila
+#   memakai `paths:` di trigger lalu menjadikannya required check).
+#
+# Nama job/check yang stabil (dipakai di docs/CI_BRANCH_PROTECTION.md):
+#   - Detect changes
+#   - Backend (PHP 8.3)
+#   - Backend (PHP 8.4)
+#   - Frontend (Node 20)
+#   - Frontend (Node 22)
+#   - CI gate            <- required check yang direkomendasikan
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop, backend, frontend]
+  push:
+    branches: [main, develop, backend, frontend]
+  workflow_dispatch:
+
+# CI hanya membaca repo; tidak ada job yang menulis apa pun.
+permissions:
+  contents: read
+
+# PR baru membatalkan run lama di PR yang sama. Push ke branch permanen
+# tidak dibatalkan agar riwayat main/develop selalu lengkap.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - name: Checkout (full history untuk git diff)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Deteksi folder yang berubah
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          run_all() {
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          }
+
+          # Run manual selalu menjalankan semuanya.
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "workflow_dispatch: menjalankan backend + frontend."
+            run_all
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            BASE="$PR_BASE_SHA"
+            HEAD="$PR_HEAD_SHA"
+          else
+            BASE="$PUSH_BEFORE_SHA"
+            HEAD="$PUSH_AFTER_SHA"
+          fi
+
+          # Branch baru / force-push / base tidak ditemukan: aman = jalan semua.
+          if [ -z "$BASE" ] \
+             || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            echo "Base commit tidak tersedia: menjalankan backend + frontend."
+            run_all
+            exit 0
+          fi
+
+          # Tiga titik = diff dari merge-base, sama seperti tab "Files changed" PR.
+          FILES="$(git diff --name-only "${BASE}...${HEAD}")"
+          echo "File berubah:"
+          echo "${FILES:-<tidak ada>}"
+
+          backend=false
+          frontend=false
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            case "$file" in
+              backend/* | .github/workflows/ci.yml) backend=true ;;
+            esac
+            case "$file" in
+              frontend/* | .github/workflows/ci.yml) frontend=true ;;
+            esac
+          done <<< "$FILES"
+
+          echo "backend=$backend"
+          echo "frontend=$frontend"
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+
+  backend:
+    name: Backend (PHP ${{ matrix.php }})
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Env aman khusus CI: tidak menyentuh MySQL Laragon / database nyata.
+      # phpunit.xml juga memaksa nilai yang sama; diulang di sini agar
+      # perintah artisan di luar phpunit (key:generate, config:clear)
+      # ikut aman.
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      BROADCAST_CONNECTION: 'null'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, xml, curl, zip, bcmath, intl, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: none
+
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-php${{ matrix.php }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-php${{ matrix.php }}-
+
+      - name: Validasi composer.json + composer.lock
+        run: composer validate --no-check-publish
+
+      - name: Install dependensi backend
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Siapkan .env testing + APP_KEY
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+
+      - name: Test backend (PHPUnit, SQLite :memory:)
+        run: php artisan test
+
+  frontend:
+    name: Frontend (Node ${{ matrix.node }})
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependensi frontend (npm ci)
+        run: npm ci
+
+      - name: Typecheck (tsc -b)
+        run: npm run typecheck
+
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: Build (tsc -b && vite build)
+        run: npm run build
+
+  # Satu-satunya required check untuk branch protection. Selalu jalan,
+  # termasuk PR docs-only (backend/frontend skipped = dianggap lolos,
+  # asal job deteksi perubahan sendiri sukses).
+  ci-gate:
+    name: CI gate
+    if: always()
+    needs: [changes, backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verifikasi hasil job CI
+        shell: bash
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+        run: |
+          set -euo pipefail
+          echo "Detect changes : $CHANGES_RESULT"
+          echo "Backend        : $BACKEND_RESULT"
+          echo "Frontend       : $FRONTEND_RESULT"
+
+          fail=0
+
+          # Job deteksi harus benar-benar sukses; kalau ia gagal, job lain
+          # ikut skipped dan tidak boleh dianggap lolos.
+          if [ "$CHANGES_RESULT" != "success" ]; then
+            echo "::error::Job 'Detect changes' tidak sukses ($CHANGES_RESULT)."
+            fail=1
+          fi
+
+          for result in "$BACKEND_RESULT" "$FRONTEND_RESULT"; do
+            case "$result" in
+              success | skipped) ;;
+              *)
+                echo "::error::Job CI gagal/dibatalkan ($result)."
+                fail=1
+                ;;
+            esac
+          done
+
+          if [ "$fail" -ne 0 ]; then
+            exit 1
+          fi
+          echo "CI gate lolos."

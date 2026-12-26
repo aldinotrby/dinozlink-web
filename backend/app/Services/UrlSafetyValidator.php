@@ -146,7 +146,7 @@ class UrlSafetyValidator
 
     private function isPublicIpv6(string $ip): bool
     {
-        $packed = @inet_pton(AF_INET6, $ip);
+        $packed = @inet_pton($ip);
         if ($packed === false) {
             return false;
         }
@@ -156,7 +156,7 @@ class UrlSafetyValidator
 
         // Loopback/unspecified, unique-local fc00::/7, link-local fe80::/10,
         // multicast ff00::/8, documentation 2001:db8::/32.
-        if ($packed === inet_pton(AF_INET6, '::1') || $packed === inet_pton(AF_INET6, '::')) {
+        if ($packed === inet_pton('::1') || $packed === inet_pton('::')) {
             return false;
         }
         if (($first & 0xFE) === 0xFC || ($first === 0xFE && ($second & 0xC0) === 0x80) || $first === 0xFF) {
