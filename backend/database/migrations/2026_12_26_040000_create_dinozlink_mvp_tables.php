@@ -82,7 +82,10 @@ return new class extends Migration
             $table->timestamp('created_at')->useCurrent()->index();
             $table->index(['shortlink_id', 'status', 'created_at']);
             $table->index(['user_id', 'status', 'created_at']);
-            $table->index(['shortlink_id', 'visitor_hash', 'status', 'created_at']);
+            $table->index(
+                ['shortlink_id', 'visitor_hash', 'status', 'created_at'],
+                'shortlink_events_visitor_status_created_idx'
+            );
         });
 
         Schema::create('wallets', function (Blueprint $table): void {
