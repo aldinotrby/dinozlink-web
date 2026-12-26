@@ -1,0 +1,56 @@
+; DinozLink PHP-FPM pool (PHP 8.3, Ubuntu 24.04).
+; Install to: /etc/php/8.3/fpm/pool.d/dinozlink.conf
+; Then: sudo systemctl restart php8.3-fpm
+;
+; Runs as the dedicated deploy user "dinozlink" (not www-data), so a web
+; compromise cannot write outside the app directories it already owns, and
+; queue/scheduler workers share the same file ownership. Nginx (www-data)
+; only needs access to the socket and read access to static files.
+
+[dinozlink]
+user = dinozlink
+group = dinozlink
+
+listen = /run/php/php8.3-fpm-dinozlink.sock
+listen.owner = www-data
+listen.group = www-data
+listen.mode = 0660
+
+; Dynamic process manager sized for a small VPS (2 vCPU / 4 GB).
+; Raise pm.max_children only after watching memory: each Laravel worker
+; typically uses 40-80 MB RSS. 10 children * 80 MB = 800 MB worst case.
+pm = dynamic
+pm.max_children = 10
+pm.start_servers = 3
+pm.min_spare_servers = 2
+pm.max_spare_servers = 5
+pm.max_requests = 500
+pm.status_path = /fpm-status
+ping.path = /fpm-ping
+
+; Recycle slow requests instead of letting them pile up behind the
+; interstitial countdown traffic.
+request_terminate_timeout = 60s
+request_slowlog_timeout = 10s
+slowlog = /var/log/php8.3-fpm-dinozlink.slow.log
+
+; Hardening / production PHP settings for this pool only.
+php_admin_value[expose_php] = Off
+php_admin_value[display_errors] = Off
+php_admin_value[log_errors] = On
+php_admin_value[error_log] = /var/log/php8.3-fpm-dinozlink.error.log
+php_admin_value[memory_limit] = 256M
+php_admin_value[upload_max_filesize] = 2M
+php_admin_value[post_max_size] = 2M
+php_admin_value[max_execution_time] = 60
+; OPcache: validate timestamps off in production; deploy.sh reloads FPM
+; after switching releases so new code is picked up deterministically.
+php_admin_value[opcache.enable] = 1
+php_admin_value[opcache.validate_timestamps] = 0
+php_admin_value[opcache.memory_consumption] = 128
+php_admin_value[opcache.max_accelerated_files] = 10000
+; Sessions are database-backed (SESSION_DRIVER=database); keep the cookie
+; flags aligned with backend/.env production values.
+php_admin_value[session.cookie_httponly] = 1
+php_admin_value[session.cookie_secure] = 1
+php_admin_value[session.cookie_samesite] = Lax

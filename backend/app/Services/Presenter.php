@@ -24,6 +24,8 @@ class Presenter
             'timezone' => $user->timezone,
             'locale' => $user->locale,
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
+            'email_verified' => $user->hasVerifiedEmail(),
+            'two_factor_enabled' => $user->hasConfirmedTwoFactor(),
             'created_at' => $user->created_at?->toIso8601String(),
         ];
     }

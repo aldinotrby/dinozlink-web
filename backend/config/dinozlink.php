@@ -8,6 +8,15 @@ return [
     // Trusted operator-provided HTML for a manual/direct advertiser slot.
     // Never populate this with AdSense code for the interstitial page.
     'manual_ad_slot_html' => env('DINOZLINK_MANUAL_AD_SLOT_HTML'),
+    'security' => [
+        // Enforcement is deliberately opt-in. Keep false locally until SMTP
+        // works and existing accounts have had a chance to verify.
+        'require_email_verification' => filter_var(env('DINOZLINK_REQUIRE_EMAIL_VERIFICATION', false), FILTER_VALIDATE_BOOLEAN),
+        'email_verification_expire_minutes' => (int) env('DINOZLINK_EMAIL_VERIFICATION_EXPIRE_MINUTES', 60),
+        // Enable only after the production admin has enrolled in 2FA.
+        'require_admin_two_factor' => filter_var(env('DINOZLINK_REQUIRE_ADMIN_2FA', false), FILTER_VALIDATE_BOOLEAN),
+        'two_factor_challenge_expire_minutes' => (int) env('DINOZLINK_2FA_CHALLENGE_EXPIRE_MINUTES', 5),
+    ],
     'blocked_domains' => array_values(array_filter(array_map(
         static fn (string $domain): string => strtolower(trim($domain)),
         explode(',', (string) env('DINOZLINK_BLOCKED_DOMAINS', ''))
