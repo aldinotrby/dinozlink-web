@@ -10,7 +10,9 @@ DinozLink adalah MVP platform shortlink termonetisasi untuk publisher Indonesia,
 dinozlink-web/
 ├── backend/    Laravel 13, Sanctum SPA cookie, Blade landing + interstitial
 ├── frontend/   React 19, TypeScript, Vite, Tailwind CSS 4
+├── docs/       Dokumentasi teknis dan strategi branch
 ├── SPEC.md     Keputusan produk dan batas MVP
+├── CONTRIBUTING.md
 └── README.md
 ```
 
@@ -172,6 +174,15 @@ Test backend mencakup auth session, ownership/IDOR shortlink, validasi URL/reser
 - Anti-fraud masih dasar dan belum memakai GeoIP, ASN reputation, Safe Browsing, Turnstile, atau risk scoring lanjutan.
 - Belum ada upload bukti transfer, KYC, rekonsiliasi CSV jaringan iklan, atau halaman CMS legal.
 - Produksi masih memerlukan domain redirect terpisah, HTTPS, backup/restore teruji, monitoring, kebijakan legal final, dan peninjauan kepatuhan Indonesia.
+
+## Strategi branch
+
+Repo memakai monorepo dengan branch permanen `main`, `develop`, `backend`,
+dan `frontend`. Fitur backend dibuat sebagai `feature/backend-*`, fitur
+frontend sebagai `feature/frontend-*`, dan perubahan API + UI sebagai
+`feature/fullstack-*`. Alur merge lengkap ada di
+[`docs/BRANCHING.md`](docs/BRANCHING.md), sedangkan aturan kontribusi ada di
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Roadmap berikutnya
 
