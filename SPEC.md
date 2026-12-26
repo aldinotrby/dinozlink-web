@@ -123,7 +123,11 @@ MVP belum terhubung ke jaringan iklan mana pun.
 - Query shortlink publisher selalu dibatasi kepemilikan.
 - IP pengunjung tidak disimpan mentah di tabel event; visitor memakai HMAC dengan rotasi material bulanan.
 - Nomor withdrawal terenkripsi.
-- Aksi admin penting dicatat di audit log append-only.
+- Verifikasi email memakai tautan bertanda tangan; enforcement opt-in agar akun lokal lama tidak terkunci sebelum SMTP siap.
+- Reset kata sandi memakai token broker Laravel, respons forgot-password generik, dan sesi lama dihapus setelah reset.
+- 2FA TOTP khusus admin; secret terenkripsi, recovery code hanya disimpan sebagai hash dan sekali pakai.
+- Cloudflare Turnstile opsional untuk register/login/forgot-password dan hanya diwajibkan bila secret server dikonfigurasi.
+- Aksi admin dan keamanan akun penting dicatat di audit log append-only.
 - Halaman shortlink/interstitial memakai `X-Robots-Tag: noindex, nofollow` dan `Referrer-Policy: no-referrer`.
 
 ## 9. Di luar MVP
@@ -131,7 +135,6 @@ MVP belum terhubung ke jaringan iklan mana pun.
 Fitur berikut sengaja belum dibangun:
 
 - Jaringan iklan otomatis dan rekonsiliasi laporan iklan.
-- Email verification, reset password, 2FA, dan Turnstile.
 - Referral, API publik, custom domain, multi-currency, dan payout otomatis.
 - GeoIP/ASN, Safe Browsing, risk scoring lanjutan, dan banding fraud.
 - CMS legal, upload bukti payout, KYC, dan notifikasi email/in-app.

@@ -1,0 +1,16 @@
+; ALTERNATIVE to the systemd queue unit — use ONE of them, not both.
+; Install to: /etc/supervisor/conf.d/dinozlink-queue.conf
+;   sudo supervisorctl reread && sudo supervisorctl update
+;   sudo supervisorctl start dinozlink-queue:*
+; After each deploy: sudo supervisorctl restart dinozlink-queue:*
+
+[program:dinozlink-queue]
+process_name=%(program_name)s_%(process_num)02d
+command=/usr/bin/php /var/www/dinozlink/current/backend/artisan queue:work database --queue=default --sleep=3 --tries=3 --timeout=90 --max-time=3600
+autostart=true
+autorestart=true
+user=dinozlink
+numprocs=1
+redirect_stderr=true
+stdout_logfile=/var/log/dinozlink/queue.log
+stopwaitsecs=100

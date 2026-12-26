@@ -1,0 +1,43 @@
+# Fail2ban jails for DinozLink VPS.
+# Install to: /etc/fail2ban/jail.local  (merge with existing content if any)
+#   sudo systemctl enable --now fail2ban
+#   sudo fail2ban-client status
+#
+# Replace __IP_ADMIN__ with your own static IP if you have one, so you can
+# never lock yourself out of SSH. If your IP is dynamic, leave ignoreip as
+# localhost only and keep the VPS provider's web console as break-glass.
+
+[DEFAULT]
+ignoreip = 127.0.0.1/8 ::1
+# ignoreip = 127.0.0.1/8 ::1 __IP_ADMIN__
+bantime  = 1h
+findtime = 10m
+maxretry = 5
+backend  = systemd
+
+[sshd]
+enabled  = true
+port     = ssh
+maxretry = 4
+bantime  = 24h
+
+# Bans IPs that keep hitting Nginx rate limits (limit_req rejections are
+# logged to the error logs). Built-in filter: nginx-limit-req.
+[nginx-limit-req]
+enabled  = true
+port     = http,https
+logpath  = /var/log/nginx/dinozlink-*.error.log
+maxretry = 20
+findtime = 10m
+bantime  = 1h
+
+# Bans repeated 4xx probing (vulnerability scanners) against the app vhosts.
+# Built-in filter: nginx-botsearch. Review before enabling if legitimate
+# crawlers trigger it.
+[nginx-botsearch]
+enabled  = true
+port     = http,https
+logpath  = /var/log/nginx/dinozlink-*.access.log
+maxretry = 10
+findtime = 10m
+bantime  = 1h
