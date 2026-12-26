@@ -109,6 +109,10 @@ class DinozLinkMvpTest extends TestCase
             'http://localhost/admin',
             'http://127.0.0.1/admin',
             'http://169.254.169.254/latest/meta-data',
+            'http://[::1]/admin',
+            'http://[fe80::1]/admin',
+            'http://[fd00::1]/admin',
+            'http://[2001:db8::1]/admin',
             'https://dinozlink.test/loop',
             'https://go.dinozlink.test/loop',
         ] as $url) {
