@@ -8,6 +8,8 @@ export interface User {
   timezone: string
   locale: string
   email_verified_at: string | null
+  email_verified: boolean
+  two_factor_enabled: boolean
   created_at: string | null
 }
 
@@ -142,4 +144,11 @@ export interface Paginated<T> {
     per_page?: number
     total: number
   }
+}
+
+export interface SecurityConfig {
+  require_email_verification: boolean
+  require_admin_two_factor: boolean
+  turnstile_enabled: boolean
+  turnstile_site_key: string | null
 }

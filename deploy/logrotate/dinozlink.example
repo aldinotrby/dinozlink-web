@@ -1,0 +1,31 @@
+# Log rotation for DinozLink service logs.
+# Install to: /etc/logrotate.d/dinozlink
+# (Nginx logs are already rotated by /etc/logrotate.d/nginx on Ubuntu;
+#  Laravel daily logs under shared/backend/storage/logs prune themselves
+#  via LOG_STACK=daily. This file covers queue/scheduler/backup logs.)
+
+# Queue + scheduler logs written by systemd units (user dinozlink).
+/var/log/dinozlink/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    su dinozlink dinozlink
+    create 0640 dinozlink dinozlink
+}
+
+# PHP-FPM pool slow/error logs.
+/var/log/php8.3-fpm-dinozlink.*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    su www-data adm
+    create 0640 www-data adm
+}
