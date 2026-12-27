@@ -69,6 +69,12 @@
     </div>
 </section>
 
+@if (collect($adSlots ?? [])->where('position', 'top')->isNotEmpty())
+<section class="wrap" aria-label="Iklan">
+    @include('partials.ad-slots', ['slots' => $adSlots, 'position' => 'top'])
+</section>
+@endif
+
 {{-- ================= TRUST STRIP ================= --}}
 <section class="wrap" aria-label="Keunggulan utama DinozLink">
     <div class="trust reveal">
@@ -176,6 +182,12 @@
         </article>
     </div>
 </section>
+
+@if (collect($adSlots ?? [])->where('position', 'middle')->isNotEmpty())
+<section class="wrap" aria-label="Iklan">
+    @include('partials.ad-slots', ['slots' => $adSlots, 'position' => 'middle'])
+</section>
+@endif
 
 {{-- ================= DASHBOARD PREVIEW ================= --}}
 <section class="wrap section" id="dashboard">
@@ -381,6 +393,12 @@
     </div>
 </section>
 
+@if (collect($adSlots ?? [])->whereIn('position', ['bottom', 'sidebar'])->isNotEmpty())
+<section class="wrap" aria-label="Iklan">
+    @include('partials.ad-slots', ['slots' => $adSlots, 'position' => ['bottom', 'sidebar']])
+</section>
+@endif
+
 {{-- ================= CTA ================= --}}
 <section class="wrap section" style="padding-bottom:6px">
     <div class="cta reveal">
@@ -396,6 +414,8 @@
         </div>
     </div>
 </section>
+
+@include('partials.ad-slots', ['slots' => $adSlots ?? collect(), 'position' => 'sticky_bottom'])
 @endsection
 
 @push('scripts')
