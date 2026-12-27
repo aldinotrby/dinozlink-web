@@ -145,7 +145,7 @@ export function TurnstileWidget({
   return (
     <div>
       <div ref={containerRef} className="min-h-[65px]" />
-      {error && <p className="mt-2 text-sm font-semibold text-rose-700 dark:text-rose-300">{error}</p>}
+      {error && <p className="mt-2 text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
     </div>
   )
 }
@@ -172,7 +172,7 @@ export function AccountSecurityCard({
     try {
       setMessage(await action())
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Permintaan keamanan gagal diproses.')
+      setError(err instanceof Error ? err.message : 'Permintaan keamanan gagal dipreds.')
     } finally {
       setSaving(false)
     }
@@ -257,7 +257,7 @@ export function AccountSecurityCard({
   return (
     <Card className="mt-5 max-w-3xl">
       <div className="flex items-start gap-3">
-        <ShieldCheck className="mt-1 h-6 w-6 shrink-0 text-violet-600 dark:text-violet-300" />
+        <ShieldCheck className="mt-1 h-6 w-6 shrink-0 text-cyan-600 dark:text-cyan-300" />
         <div>
           <h2 className="text-lg font-black text-slate-950 dark:text-white">Keamanan akun</h2>
           <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
@@ -271,7 +271,7 @@ export function AccountSecurityCard({
 
       <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-slate-200 p-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <MailCheck className="mt-0.5 h-5 w-5 text-violet-600 dark:text-violet-300" />
+          <MailCheck className="mt-0.5 h-5 w-5 text-cyan-600 dark:text-cyan-300" />
           <div>
             <p className="font-black text-slate-950 dark:text-white">{user.email}</p>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -280,7 +280,7 @@ export function AccountSecurityCard({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Badge tone={user.email_verified ? 'green' : 'amber'}>
+          <Badge tone={user.email_verified ? 'green' : 'sky'}>
             {user.email_verified ? 'Terverifikasi' : 'Belum terverifikasi'}
           </Badge>
           {!user.email_verified && (
@@ -295,7 +295,7 @@ export function AccountSecurityCard({
         <div className="mt-5 rounded-2xl border border-slate-200 p-4 dark:border-white/10">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-3">
-              <KeyRound className="mt-0.5 h-5 w-5 text-violet-600 dark:text-violet-300" />
+              <KeyRound className="mt-0.5 h-5 w-5 text-cyan-600 dark:text-cyan-300" />
               <div>
                 <p className="font-black text-slate-950 dark:text-white">2FA admin</p>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -305,7 +305,7 @@ export function AccountSecurityCard({
                 </p>
               </div>
             </div>
-            <Badge tone={user.two_factor_enabled ? 'green' : 'amber'}>
+            <Badge tone={user.two_factor_enabled ? 'green' : 'sky'}>
               {user.two_factor_enabled ? 'Aktif' : 'Belum aktif'}
             </Badge>
           </div>
@@ -328,9 +328,9 @@ export function AccountSecurityCard({
           )}
 
           {recoveryCodes.length > 0 && (
-            <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-400/20 dark:bg-amber-400/10">
-              <p className="font-black text-amber-950 dark:text-amber-100">Recovery code — hanya ditampilkan sekali</p>
-              <div className="mt-3 grid gap-2 font-mono text-sm font-bold text-amber-950 dark:text-amber-100 sm:grid-cols-2">
+            <div className="mt-5 rounded-2xl border border-sky-200 bg-sky-50 p-4 dark:border-sky-400/20 dark:bg-sky-400/10">
+              <p className="font-black text-sky-950 dark:text-sky-100">Recovery code — hanya ditampilkan sekali</p>
+              <div className="mt-3 grid gap-2 font-mono text-sm font-bold text-sky-950 dark:text-sky-100 sm:grid-cols-2">
                 {recoveryCodes.map((recoveryCode) => <code key={recoveryCode}>{recoveryCode}</code>)}
               </div>
               <button type="button" className={`${secondaryButtonClass} mt-4`} onClick={() => void copyRecoveryCodes()}>
@@ -375,7 +375,7 @@ export function AccountSecurityCard({
             <div className="flex flex-wrap items-end gap-2 md:col-span-2">
               <button className={primaryButtonClass} disabled={saving}>
                 {saving
-                  ? 'Memproses...'
+                  ? 'Mempreds...'
                   : enrollment
                     ? 'Konfirmasi dan aktifkan 2FA'
                     : user.two_factor_enabled
