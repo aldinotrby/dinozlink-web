@@ -14,11 +14,11 @@ body {
   margin: 0;
   min-width: 320px;
   font-family: var(--font-sans);
-  background: #f8fafc;
+  background: #f4fafc;
 }
 
 .dark body {
-  background: #09090f;
+  background: #07202f;
 }
 
 button,
@@ -29,8 +29,8 @@ textarea {
 }
 
 ::selection {
-  background: #ddd6fe;
-  color: #4c1d95;
+  background: #bfe9f5;
+  color: #07202f;
 }
 
 .scrollbar-thin::-webkit-scrollbar {
@@ -39,6 +39,33 @@ textarea {
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #9fd3e6;
   border-radius: 999px;
+}
+
+/* DinozLink solid brand background: animated grid + dots, no color blends */
+.app-bg {
+  background-color: #f4fafc;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Ccircle cx='3' cy='3' r='1.7' fill='rgba(14,143,168,0.20)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54'%3E%3Cpath d='M54 0H0v54' fill='none' stroke='rgba(14,143,168,0.09)' stroke-width='1'/%3E%3C/svg%3E");
+  background-size: 30px 30px, 54px 54px;
+  animation: dinoz-bg-drift 26s linear infinite;
+}
+
+.dark .app-bg {
+  background-color: #07202f;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Ccircle cx='3' cy='3' r='1.7' fill='rgba(56,200,238,0.22)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54'%3E%3Cpath d='M54 0H0v54' fill='none' stroke='rgba(56,200,238,0.10)' stroke-width='1'/%3C/svg%3E");
+}
+
+@keyframes dinoz-bg-drift {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 60px -30px, 54px 54px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-bg { animation: none; }
+  html { scroll-behavior: auto; }
 }
