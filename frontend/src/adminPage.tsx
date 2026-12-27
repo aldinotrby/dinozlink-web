@@ -213,9 +213,9 @@ export function AdminPage() {
               {users.map((user) => (
                 <div key={user.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="font-black text-slate-950 dark:text-white">{user.name} <span className="ml-2"><Badge tone={user.role === 'admin' ? 'violet' : 'slate'}>{user.role}</Badge></span></p>
+                    <p className="font-black text-slate-950 dark:text-white">{user.name} <span className="ml-2"><Badge tone={user.role === 'admin' ? 'cyan' : 'slate'}>{user.role}</Badge></span></p>
                     <p className="text-sm text-slate-500 dark:text-slate-400">{user.email} · Terdaftar {formatDate(user.created_at)}</p>
-                    {user.suspended_reason && <p className="text-sm text-rose-600 dark:text-rose-300">{user.suspended_reason}</p>}
+                    {user.suspended_reason && <p className="text-sm text-red-600 dark:text-red-300">{user.suspended_reason}</p>}
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge tone={statusTone(user.status)}>{statusLabel(user.status)}</Badge>
@@ -246,7 +246,7 @@ export function AdminPage() {
                 <div key={link.id} className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
                   <div className="min-w-0">
                     <p className="truncate font-black text-slate-950 dark:text-white">{link.title || link.code}</p>
-                    <p className="break-all text-sm font-bold text-violet-700 dark:text-violet-300">{link.short_url}</p>
+                    <p className="break-all text-sm font-bold text-cyan-700 dark:text-cyan-300">{link.short_url}</p>
                     <p className="break-all text-sm text-slate-500 dark:text-slate-400">{link.destination_url}</p>
                     <p className="text-xs text-slate-400">Pemilik {link.owner?.email ?? '-'} · {formatNumber(link.billable_events_count)} billable · {formatNumber(link.invalid_clicks_count)} invalid</p>
                   </div>
@@ -293,7 +293,7 @@ export function AdminPage() {
                     )}
                     {withdrawal.status === 'approved' && (
                       <>
-                        <button className={secondaryButtonClass} onClick={() => void run(() => api(`/api/admin/withdrawals/${withdrawal.id}`, { method: 'PATCH', body: jsonBody({ status: 'processing' }) }), 'Withdrawal masuk proses payout.')}>Processing</button>
+                        <button className={secondaryButtonClass} onClick={() => void run(() => api(`/api/admin/withdrawals/${withdrawal.id}`, { method: 'PATCH', body: jsonBody({ status: 'processing' }) }), 'Withdrawal masuk preds payout.')}>Processing</button>
                         <button className={primaryButtonClass} onClick={() => void run(() => api(`/api/admin/withdrawals/${withdrawal.id}`, { method: 'PATCH', body: jsonBody({ status: 'paid', admin_notes: 'Payout manual selesai.' }) }), 'Withdrawal ditandai dibayar.')}>Mark paid</button>
                         <button className={dangerButtonClass} onClick={() => void run(() => api(`/api/admin/withdrawals/${withdrawal.id}`, { method: 'PATCH', body: jsonBody({ status: 'failed', admin_notes: 'Payout gagal; dana dikembalikan.' }) }), 'Withdrawal gagal dan dana dikembalikan.')}>Mark failed + refund</button>
                       </>
@@ -322,7 +322,7 @@ export function AdminPage() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-black capitalize text-slate-950 dark:text-white">{report.category.replaceAll('_', ' ')}</p>
-                      <p className="break-all text-sm font-bold text-violet-700 dark:text-violet-300">{report.reported_url}</p>
+                      <p className="break-all text-sm font-bold text-cyan-700 dark:text-cyan-300">{report.reported_url}</p>
                       <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{report.description}</p>
                       <p className="text-xs text-slate-400">{report.reporter_email ?? 'Tanpa email'} · {formatDate(report.created_at)}</p>
                     </div>
@@ -344,7 +344,7 @@ export function AdminPage() {
       {tab === 'settings' && (
         <Card className="max-w-4xl">
           <div className="mb-5 flex items-center gap-3">
-            <Settings className="h-6 w-6 text-violet-600 dark:text-violet-300" />
+            <Settings className="h-6 w-6 text-cyan-600 dark:text-cyan-300" />
             <div>
               <h2 className="text-lg font-black text-slate-950 dark:text-white">Pengaturan platform</h2>
               <p className="text-sm text-slate-500 dark:text-slate-400">CPM adalah contoh MVP. Jangan umumkan sebagai tarif final sebelum jaringan iklan terhubung.</p>
