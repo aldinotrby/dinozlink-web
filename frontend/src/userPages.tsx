@@ -108,14 +108,14 @@ export function DashboardPage({ user }: { user: User }) {
               <h2 className="text-lg font-black text-slate-950 dark:text-white">Billable event 14 hari</h2>
               <p className="text-sm text-slate-500 dark:text-slate-400">Hanya kunjungan yang lolos validasi server.</p>
             </div>
-            <BarChart3 className="h-6 w-6 text-violet-600 dark:text-violet-300" />
+            <BarChart3 className="h-6 w-6 text-cyan-600 dark:text-cyan-300" />
           </div>
           <div className="flex h-48 items-end gap-2">
             {data.series.map((item) => (
               <div key={item.date} className="group flex min-w-0 flex-1 flex-col items-center gap-2">
                 <div className="flex h-36 w-full items-end rounded-t-xl bg-slate-100 dark:bg-white/5">
                   <div
-                    className="w-full rounded-t-xl bg-gradient-to-t from-violet-600 to-pink-500 transition-all"
+                    className="w-full rounded-t-xl bg-cyan-500 transition-all"
                     style={{ height: `${Math.max(4, (item.billable_events / maxBillable) * 100)}%` }}
                     title={`${item.date}: ${item.billable_events} billable`}
                   />
@@ -147,7 +147,7 @@ export function DashboardPage({ user }: { user: User }) {
       <Card className="mt-5">
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-lg font-black text-slate-950 dark:text-white">Shortlink terbaru</h2>
-          <Link className="text-sm font-extrabold text-violet-700 dark:text-violet-300" to="/links">Lihat semua</Link>
+          <Link className="text-sm font-extrabold text-cyan-700 dark:text-cyan-300" to="/links">Lihat semua</Link>
         </div>
         {data.recent_links.length === 0 ? (
           <EmptyState title="Belum ada shortlink" description="Buat shortlink pertama Anda, lalu bagikan tautannya ke audiens." />
@@ -299,7 +299,7 @@ export function LinksPage() {
       </Card>
 
       {showForm && (
-        <Card className="mb-5 border-violet-200 dark:border-violet-400/20">
+        <Card className="mb-5 border-cyan-200 dark:border-cyan-400/20">
           <div className="mb-5 flex items-start justify-between gap-4">
             <div>
               <h2 className="text-xl font-black text-slate-950 dark:text-white">{editing ? 'Edit shortlink' : 'Buat shortlink'}</h2>
@@ -357,7 +357,7 @@ export function LinksPage() {
                     <h2 className="truncate text-lg font-black text-slate-950 dark:text-white">{link.title || link.code}</h2>
                     <Badge tone={statusTone(link.is_expired ? 'disabled' : link.status)}>{link.is_expired ? 'Kedaluwarsa' : statusLabel(link.status)}</Badge>
                   </div>
-                  <a className="mt-2 flex items-center gap-2 break-all font-bold text-violet-700 hover:underline dark:text-violet-300" href={link.short_url} target="_blank" rel="noreferrer">
+                  <a className="mt-2 flex items-center gap-2 break-all font-bold text-cyan-700 hover:underline dark:text-cyan-300" href={link.short_url} target="_blank" rel="noreferrer">
                     {link.short_url} <ExternalLink className="h-4 w-4 shrink-0" />
                   </a>
                   <p className="mt-1 break-all text-sm text-slate-500 dark:text-slate-400">{link.destination_url}</p>
@@ -366,7 +366,7 @@ export function LinksPage() {
                     <span className="inline-flex items-center gap-1.5"><Eye className="h-4 w-4" /> {formatNumber(link.raw_visits_count)} raw</span>
                     <span>{formatNumber(link.valid_clicks_count)} valid</span>
                     <span>{formatNumber(link.invalid_clicks_count)} invalid</span>
-                    <span className="font-black text-violet-700 dark:text-violet-300">{formatNumber(link.billable_events_count)} billable</span>
+                    <span className="font-black text-cyan-700 dark:text-cyan-300">{formatNumber(link.billable_events_count)} billable</span>
                     <span>Dibuat {formatDate(link.created_at)}</span>
                   </div>
                 </div>
@@ -466,7 +466,7 @@ export function WalletPage() {
                       <p className="font-black text-slate-950 dark:text-white">{transaction.description || transaction.type}</p>
                       <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{transaction.type} · {formatDate(transaction.created_at)}</p>
                     </div>
-                    <span className={transaction.direction === 'credit' ? 'font-black text-emerald-600' : 'font-black text-rose-600'}>
+                    <span className={transaction.direction === 'credit' ? 'font-black text-emerald-600' : 'font-black text-red-600'}>
                       {transaction.direction === 'credit' ? '+' : '-'}{formatIdr(transaction.amount)}
                     </span>
                   </div>
@@ -723,7 +723,7 @@ export function SettingsPage({ user, onUserChange }: { user: User; onUserChange:
       <AccountSecurityCard user={user} onUserChange={onUserChange} />
       <Card className="mt-5 max-w-3xl">
         <div className="flex gap-3">
-          <Link2 className="mt-1 h-5 w-5 shrink-0 text-violet-600 dark:text-violet-300" />
+          <Link2 className="mt-1 h-5 w-5 shrink-0 text-cyan-600 dark:text-cyan-300" />
           <div>
             <h2 className="font-black text-slate-950 dark:text-white">Status akun: {statusLabel(user.status)}</h2>
             <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
