@@ -31,13 +31,8 @@ import {
 
 function Logo() {
   return (
-    <span className="flex items-center gap-2.5">
-      <span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-pink-600 text-lg font-black text-white shadow-lg shadow-pink-600/20">
-        D
-      </span>
-      <span className="text-xl font-black tracking-tight text-slate-950 dark:text-white">
-        Dinoz<span className="text-violet-600 dark:text-violet-300">Link</span>
-      </span>
+    <span className="inline-flex items-center">
+      <img src="/logo-dinozlink.svg" alt="Logo DinozLink" className="h-14 w-auto object-contain" width={66} height={56} />
     </span>
   )
 }
@@ -59,7 +54,7 @@ function useTheme() {
 
 function AuthShell({ children, dark, toggleTheme }: { children: ReactNode; dark: boolean; toggleTheme: () => void }) {
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,#ede9fe,transparent_34rem),radial-gradient(circle_at_top_right,#fce7f3,transparent_30rem),#f8fafc] px-4 py-6 text-slate-950 dark:bg-[radial-gradient(circle_at_top_left,rgba(124,58,237,0.22),transparent_34rem),radial-gradient(circle_at_top_right,rgba(219,39,119,0.16),transparent_30rem),#09090f] dark:text-white">
+    <div className="min-h-screen app-bg px-4 py-6 text-slate-950 dark:text-white">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between">
         <Logo />
         <button className={secondaryButtonClass} onClick={toggleTheme} aria-label="Ganti tema">
@@ -69,9 +64,10 @@ function AuthShell({ children, dark, toggleTheme }: { children: ReactNode; dark:
       </div>
       <main className="mx-auto grid w-full max-w-6xl items-center gap-10 py-14 lg:grid-cols-[1.05fr_0.95fr]">
         <section>
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-violet-600 dark:text-violet-300">Shortlink publisher Indonesia</p>
+          <img src="/logo-dinozlink.svg" alt="Logo DinozLink" className="mb-5 h-24 w-auto object-contain" width={114} height={96} />
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Shortlink publisher Indonesia</p>
           <h1 className="mt-4 text-5xl font-black leading-[0.98] tracking-tight sm:text-6xl">
-            Tautan pendek, <span className="bg-gradient-to-r from-violet-600 via-pink-600 to-amber-500 bg-clip-text text-transparent">statistik jujur.</span>
+            Tautan pendek, <span className="text-cyan-600 dark:text-cyan-300">statistik jujur.</span>
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-8 text-slate-600 dark:text-slate-400">
             Kelola shortlink, lihat klik valid dan tidak valid secara terpisah, pantau earning pending, dan ajukan payout manual dari satu dashboard.
@@ -164,15 +160,15 @@ function LoginPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) => vo
           <input id="login-password" className={inputClass} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Kata sandi Anda" />
         </div>
         <div className="text-right">
-          <Link className="text-sm font-extrabold text-violet-700 dark:text-violet-300" to="/forgot-password">Lupa kata sandi?</Link>
+          <Link className="text-sm font-extrabold text-cyan-700 dark:text-cyan-300" to="/forgot-password">Lupa kata sandi?</Link>
         </div>
         <TurnstileWidget config={securityConfig} action="login" onToken={setTurnstileToken} resetKey={turnstileReset} />
           </>
         )}
-        <button className={`${primaryButtonClass} w-full`} disabled={saving}>{saving ? 'Memproses...' : twoFactorRequired ? 'Verifikasi dan masuk' : 'Masuk'}</button>
+        <button className={`${primaryButtonClass} w-full`} disabled={saving}>{saving ? 'Mempreds...' : twoFactorRequired ? 'Verifikasi dan masuk' : 'Masuk'}</button>
       </form>
       <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
-        Belum punya akun? <Link className="font-extrabold text-violet-700 dark:text-violet-300" to="/register">Daftar</Link>
+        Belum punya akun? <Link className="font-extrabold text-cyan-700 dark:text-cyan-300" to="/register">Daftar</Link>
       </p>
     </AuthShell>
   )
@@ -232,7 +228,7 @@ function RegisterPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) =>
         <button className={`${primaryButtonClass} w-full`} disabled={saving}>{saving ? 'Membuat akun...' : 'Daftar sekarang'}</button>
       </form>
       <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
-        Sudah punya akun? <Link className="font-extrabold text-violet-700 dark:text-violet-300" to="/login">Masuk</Link>
+        Sudah punya akun? <Link className="font-extrabold text-cyan-700 dark:text-cyan-300" to="/login">Masuk</Link>
       </p>
     </AuthShell>
   )
@@ -282,7 +278,7 @@ function ForgotPasswordPage({ dark, toggleTheme }: { dark: boolean; toggleTheme:
         <button className={`${primaryButtonClass} w-full`} disabled={saving}>{saving ? 'Mengirim...' : 'Kirim tautan reset'}</button>
       </form>
       <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
-        Ingat kata sandi? <Link className="font-extrabold text-violet-700 dark:text-violet-300" to="/login">Masuk</Link>
+        Ingat kata sandi? <Link className="font-extrabold text-cyan-700 dark:text-cyan-300" to="/login">Masuk</Link>
       </p>
     </AuthShell>
   )
@@ -339,7 +335,7 @@ function ResetPasswordPage({ dark, toggleTheme }: { dark: boolean; toggleTheme: 
           <input id="reset-confirmation" className={inputClass} type="password" autoComplete="new-password" required value={form.password_confirmation} onChange={(e) => setForm({ ...form, password_confirmation: e.target.value })} />
         </div>
         <button className={`${primaryButtonClass} w-full`} disabled={saving || !form.token}>{saving ? 'Mereset...' : 'Reset kata sandi'}</button>
-        {!form.token && <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">Token reset tidak ditemukan. Buka tautan dari email Anda.</p>}
+        {!form.token && <p className="text-sm font-semibold text-red-700 dark:text-red-300">Token reset tidak ditemukan. Buka tautan dari email Anda.</p>}
       </form>
     </AuthShell>
   )
@@ -387,8 +383,8 @@ function AppLayout({
   ]
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,#ede9fe,transparent_32rem),radial-gradient(circle_at_top_right,#fce7f3,transparent_28rem),#f8fafc] text-slate-950 dark:bg-[radial-gradient(circle_at_top_left,rgba(124,58,237,0.18),transparent_32rem),radial-gradient(circle_at_top_right,rgba(219,39,119,0.12),transparent_28rem),#09090f] dark:text-white">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 border-r border-slate-200/80 bg-white/85 p-5 backdrop-blur-xl dark:border-white/10 dark:bg-[#0d0d16]/90 lg:flex lg:flex-col">
+    <div className="min-h-screen app-bg text-slate-950 dark:text-white">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 border-r border-slate-200/80 bg-white/85 p-5 backdrop-blur-xl dark:border-white/10 dark:bg-[#07202f]/92 lg:flex lg:flex-col">
         <Logo />
         <nav className="mt-9 space-y-1.5">
           {nav.map((item) => {
@@ -400,7 +396,7 @@ function AppLayout({
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-extrabold transition ${
                     isActive
-                      ? 'bg-gradient-to-r from-violet-600 to-pink-600 text-white shadow-lg shadow-pink-600/20'
+                      ? 'bg-cyan-600 text-white shadow-lg shadow-cyan-600/25'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
                   }`
                 }
@@ -410,8 +406,8 @@ function AppLayout({
             )
           })}
         </nav>
-        <div className="mt-auto rounded-3xl border border-violet-200 bg-violet-50 p-4 dark:border-violet-400/20 dark:bg-violet-400/10">
-          <BarChart3 className="h-6 w-6 text-violet-700 dark:text-violet-300" />
+        <div className="mt-auto rounded-3xl border border-cyan-200 bg-cyan-50 p-4 dark:border-cyan-400/20 dark:bg-cyan-400/10">
+          <BarChart3 className="h-6 w-6 text-cyan-700 dark:text-cyan-300" />
           <p className="mt-3 text-sm font-black text-slate-950 dark:text-white">CPM MVP masih contoh</p>
           <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
             Tarif final menunggu jaringan iklan atau sponsor langsung yang benar-benar terhubung.
@@ -420,7 +416,7 @@ function AppLayout({
       </aside>
 
       <div className="lg:pl-72">
-        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#09090f]/85">
+        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#07202f]/88">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
             <div className="lg:hidden"><Logo /></div>
             <div className="hidden min-w-0 lg:block">
@@ -447,7 +443,7 @@ function AppLayout({
                   to={item.to}
                   className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-extrabold ${
                     active
-                      ? 'bg-gradient-to-r from-violet-600 to-pink-600 text-white'
+                      ? 'bg-cyan-600 text-white'
                       : 'border border-slate-300 bg-white text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200'
                   }`}
                 >
@@ -459,7 +455,7 @@ function AppLayout({
         </header>
         <main className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
           {!user.email_verified && (
-            <div className="mb-6 rounded-3xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
+            <div className="mb-6 rounded-3xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-900 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-100">
               <strong>Email belum terverifikasi.</strong> Periksa inbox Anda, atau kirim ulang tautan verifikasi dari{' '}
               <Link className="font-black underline" to="/settings">Pengaturan → Keamanan akun</Link>.
             </div>
@@ -503,7 +499,7 @@ export default function App() {
 
   if (checking) {
     return (
-      <div className="grid min-h-screen place-items-center bg-slate-50 dark:bg-[#09090f]">
+      <div className="grid min-h-screen place-items-center app-bg dark:text-white">
         <Loading label="Menyiapkan DinozLink..." />
       </div>
     )
