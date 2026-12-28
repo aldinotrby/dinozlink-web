@@ -32,6 +32,9 @@ class ArticleFlowTest extends TestCase
         // Alur cepat: tanpa waktu tunggu kecuali test min-time khusus.
         $this->setSetting('article_stages_count', '3');
         $this->setSetting('article_min_seconds', '0');
+        $this->setSetting('article_1_seconds', '0');
+        $this->setSetting('article_2_seconds', '0');
+        $this->setSetting('article_3_seconds', '0');
         $this->setSetting('final_countdown_seconds', '0');
         $this->setSetting('scroll_required', '1');
         $this->setSetting('publisher_cpm_idr', '10000');
@@ -54,7 +57,7 @@ class ArticleFlowTest extends TestCase
         }
     }
 
-    public function test_three_article_stages_then_final_records_billable_and_earning_once(): void
+    public function test_three_article_stages_then_final_records_candidate_and_awaiting_earning_once(): void
     {
         $owner = User::factory()->create();
         $link = $this->makeLink($owner, 'artikel123');
@@ -80,21 +83,22 @@ class ArticleFlowTest extends TestCase
         $page = $this->advance($link, $page)->assertOk()
             ->assertSee('Langkah terakhir')
             ->assertSee('Langkah 4 dari 4')
-            ->assertSee('Generate Link Tujuan')
+            ->assertDontSee('Generate')
             ->assertSee('Klik untuk ke Link Tujuan');
 
         $finalToken = $this->extractToken($page->getContent());
         $this->postAsVisitor('/'.$link->code.'/tujuan', ['token' => $finalToken])
             ->assertRedirect('https://example.com/tujuan');
 
-        $this->assertSame(1, ShortlinkEvent::query()->where('status', 'valid_click')->count());
-        $this->assertSame(1, ShortlinkEvent::query()->where('status', 'billable_event')->count());
+        $this->assertSame(1, ShortlinkEvent::query()->where('status', 'candidate_click')->count());
+        $this->assertSame(0, ShortlinkEvent::query()->whereIn('status', ['valid_click', 'billable_event'])->count());
         $this->assertSame(1, EarningRecord::query()->count());
         $this->assertDatabaseHas('earning_records', [
             'user_id' => $owner->id,
             'shortlink_id' => $link->id,
             'amount' => '10.000000',
-            'status' => 'estimated',
+            'estimated_amount' => '10.000000',
+            'status' => 'awaiting_reconciliation',
         ]);
         $this->assertDatabaseHas('monetization_sessions', [
             'shortlink_id' => $link->id,
@@ -107,7 +111,7 @@ class ArticleFlowTest extends TestCase
         $this->postAsVisitor('/'.$link->code.'/tujuan', ['token' => $finalToken])
             ->assertStatus(410);
         $this->assertSame(1, EarningRecord::query()->count());
-        $this->assertSame(1, ShortlinkEvent::query()->where('status', 'billable_event')->count());
+        $this->assertSame(1, ShortlinkEvent::query()->where('status', 'candidate_click')->count());
     }
 
     public function test_jumping_straight_to_destination_from_first_stage_is_rejected(): void
@@ -121,7 +125,7 @@ class ArticleFlowTest extends TestCase
             ->assertStatus(422)
             ->assertSee('Selesaikan semua langkah artikel');
 
-        $this->assertSame(0, ShortlinkEvent::query()->where('status', 'billable_event')->count());
+        $this->assertSame(0, ShortlinkEvent::query()->where('status', 'candidate_click')->count());
         $this->assertSame(0, EarningRecord::query()->count());
         $this->assertDatabaseHas('monetization_sessions', [
             'shortlink_id' => $link->id,
@@ -166,7 +170,7 @@ class ArticleFlowTest extends TestCase
 
     public function test_server_min_time_rejects_advancing_too_fast(): void
     {
-        $this->setSetting('article_min_seconds', '60');
+        $this->setSetting('article_1_seconds', '60');
         $link = $this->makeLink(User::factory()->create(), 'tunggu123');
 
         $page = $this->visit($link)->assertOk();

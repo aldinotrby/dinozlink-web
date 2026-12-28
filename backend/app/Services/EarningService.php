@@ -15,7 +15,14 @@ class EarningService
         private readonly WalletService $wallets,
     ) {}
 
-    public function recordBillableEvent(Shortlink $shortlink, ShortlinkEvent $event): EarningRecord
+    /**
+     * Klik yang menyelesaikan alur dan lolos anti-fraud hanya menjadi
+     * KANDIDAT: earning awaiting_reconciliation dengan estimasi
+     * CPM/1000, tanpa kredit wallet apa pun. Kredit pending baru
+     * terjadi bila rekonsiliasi pendapatan provider menyetujuinya
+     * (lihat RevenueReconciliationService).
+     */
+    public function recordCandidateClick(Shortlink $shortlink, ShortlinkEvent $event): EarningRecord
     {
         $existing = EarningRecord::query()->where('shortlink_event_id', $event->id)->first();
         if ($existing) {
@@ -23,33 +30,28 @@ class EarningService
         }
 
         $cpm = $this->settings->decimal('publisher_cpm_idr', '10000.000000');
-        $amount = bcdiv($cpm, '1000', 6);
+        $estimate = bcdiv($cpm, '1000', 6);
 
-        return DB::transaction(function () use ($shortlink, $event, $cpm, $amount): EarningRecord {
-            $earning = EarningRecord::query()->firstOrCreate(
-                ['shortlink_event_id' => $event->id],
-                [
-                    'user_id' => $shortlink->user_id,
-                    'shortlink_id' => $shortlink->id,
-                    'amount' => $amount,
-                    'currency' => 'IDR',
-                    'cpm_snapshot' => $cpm,
-                    'status' => 'estimated',
-                ]
-            );
+        return EarningRecord::query()->firstOrCreate(
+            ['shortlink_event_id' => $event->id],
+            [
+                'user_id' => $shortlink->user_id,
+                'shortlink_id' => $shortlink->id,
+                'amount' => $estimate,
+                'estimated_amount' => $estimate,
+                'currency' => 'IDR',
+                'cpm_snapshot' => $cpm,
+                'status' => 'awaiting_reconciliation',
+                // Tanggal rekonsiliasi mengikuti timezone aplikasi.
+                'reconciliation_date' => now((string) config('app.timezone'))->toDateString(),
+            ]
+        );
+    }
 
-            if (bccomp($amount, '0', 6) > 0) {
-                $this->wallets->creditPendingEarning(
-                    $shortlink->user,
-                    $amount,
-                    'earning-pending:'.$earning->id,
-                    'earning_record',
-                    $earning->id
-                );
-            }
-
-            return $earning;
-        });
+    /** @deprecated Gunakan recordCandidateClick(); tidak ada kredit langsung lagi. */
+    public function recordBillableEvent(Shortlink $shortlink, ShortlinkEvent $event): EarningRecord
+    {
+        return $this->recordCandidateClick($shortlink, $event);
     }
 
     public function confirm(EarningRecord $earning, User $admin): EarningRecord
