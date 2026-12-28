@@ -17,6 +17,7 @@ import {
   Newspaper,
   Pencil,
   Plus,
+  Scale,
   ScrollText,
   Search,
   Settings,
@@ -27,6 +28,7 @@ import {
   X,
 } from 'lucide-react'
 import { api, backendUrl, jsonBody, withQuery } from './api'
+import { ReconciliationSection } from './reconciliation'
 import type {
   AbuseReport,
   AdPlacement,
@@ -72,6 +74,7 @@ type AdminTab =
   | 'ads'
   | 'articles'
   | 'earnings'
+  | 'reconciliation'
   | 'withdrawals'
   | 'reports'
   | 'audit'
@@ -232,6 +235,7 @@ export function AdminPage() {
     { id: 'ads', label: 'Iklan', icon: Megaphone },
     { id: 'articles', label: 'Artikel', icon: Newspaper },
     { id: 'earnings', label: 'Earning', icon: BadgeDollarSign },
+    { id: 'reconciliation', label: 'Rekonsiliasi', icon: Scale },
     { id: 'withdrawals', label: 'Withdrawal', icon: Landmark },
     { id: 'reports', label: 'Laporan', icon: Flag },
     { id: 'audit', label: 'Audit', icon: ScrollText },
@@ -245,7 +249,7 @@ export function AdminPage() {
       <PageHeader
         eyebrow="Panel Admin DinozLink"
         title="Kontrol platform"
-        description="Kelola member, moderasi link, slot iklan tiap placement, artikel bertahap, earning, payout manual, laporan, dan audit. Akun admin tidak ikut menerima earning."
+        description="Kelola member, moderasi link, slot iklan tiap placement, artikel bertahap, rekonsiliasi pendapatan provider, earning, payout manual, laporan, dan audit. Akun admin tidak ikut menerima earning."
       />
       {message && <SuccessBox message={message} />}
       {error && <ErrorBox message={error} />}
@@ -277,6 +281,7 @@ export function AdminPage() {
       {tab === 'ads' && <AdsSection {...sectionProps} />}
       {tab === 'articles' && <ArticlesSection {...sectionProps} />}
       {tab === 'earnings' && <EarningsSection overview={overview} {...sectionProps} />}
+      {tab === 'reconciliation' && <ReconciliationSection {...sectionProps} />}
       {tab === 'withdrawals' && <WithdrawalsSection {...sectionProps} />}
       {tab === 'reports' && <ReportsSection {...sectionProps} />}
       {tab === 'audit' && <AuditSection {...sectionProps} />}
@@ -303,10 +308,10 @@ function OverviewSection({
   })
 
   async function confirmEarnings() {
-    if (!window.confirm('Konfirmasi semua earning estimasi yang menunggu? Saldo pending member akan berpindah ke saldo tersedia.')) return
+    if (!window.confirm('Konfirmasi semua earning pending yang sudah direkonsiliasi? Saldo pending member akan berpindah ke saldo tersedia. Klik kandidat yang menunggu rekonsiliasi tidak ikut terkonfirmasi.')) return
     try {
       await api('/api/admin/earnings/confirm', { method: 'POST', body: jsonBody({}) })
-      notify('Earning estimasi berhasil dikonfirmasi.')
+      notify('Earning pending hasil rekonsiliasi berhasil dikonfirmasi.')
       await refreshOverview()
     } catch (err) {
       notify(errMsg(err, 'Konfirmasi earning gagal.'), true)
@@ -315,12 +320,13 @@ function OverviewSection({
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard label="Total member" value={formatNumber(totalMembers)} hint={`${formatNumber(activeMembers)} aktif · ${formatNumber(suspendedMembers)} ditangguhkan`} icon={<Users className="h-5 w-5" />} />
         <StatCard label="Total shortlink" value={formatNumber(summary.total_links)} hint={`${formatNumber(summary.raw_visits)} raw visit`} icon={<Link2 className="h-5 w-5" />} />
-        <StatCard label="Billable event" value={formatNumber(summary.billable_events)} hint={`${formatNumber(summary.valid_clicks)} valid · ${formatNumber(summary.invalid_clicks)} invalid`} icon={<MousePointerClick className="h-5 w-5" />} />
+        <StatCard label="Klik kandidat" value={formatNumber(summary.candidate_clicks ?? summary.billable_events)} hint={`${formatNumber(summary.valid_clicks)} valid · ${formatNumber(summary.invalid_clicks)} invalid. Kandidat belum earning sampai direkonsiliasi (H+1).`} icon={<MousePointerClick className="h-5 w-5" />} />
         <StatCard label="Laporan terbuka" value={formatNumber(summary.open_abuse_reports)} hint="Perlu ditinjau di tab Laporan." icon={<Flag className="h-5 w-5" />} />
-        <StatCard label="Earning estimasi" value={formatIdr(summary.estimated_earnings)} hint={`${formatNumber(summary.estimated_earnings_count)} record menunggu konfirmasi`} icon={<BadgeDollarSign className="h-5 w-5" />} />
+        <StatCard label="Menunggu rekonsiliasi" value={summary.awaiting_reconciliation_amount !== undefined ? formatIdr(Number(summary.awaiting_reconciliation_amount)) : formatNumber(summary.awaiting_reconciliation_count ?? summary.candidate_clicks ?? 0)} hint={`${formatNumber(summary.awaiting_reconciliation_count ?? summary.candidate_clicks ?? 0)} klik kandidat; nominal ditentukan pool pendapatan provider (biasanya H+1).`} icon={<Scale className="h-5 w-5" />} />
+        <StatCard label="Saldo pending member" value={formatIdr(summary.estimated_earnings)} hint={`${formatNumber(summary.estimated_earnings_count)} earning sudah direkonsiliasi, menunggu konfirmasi ke saldo tersedia.`} icon={<BadgeDollarSign className="h-5 w-5" />} />
         <StatCard label="Earning terkonfirmasi" value={formatIdr(summary.confirmed_earnings)} hint="Sudah menjadi saldo tersedia member." icon={<CheckCircle2 className="h-5 w-5" />} />
         <StatCard label="Withdrawal menunggu" value={formatNumber(summary.pending_withdrawals)} hint="Pending, approved, atau processing." icon={<WalletCards className="h-5 w-5" />} />
         <StatCard label="Total payout dibayar" value={formatIdr(summary.paid_withdrawals_amount)} hint="Nilai bersih withdrawal berstatus paid." icon={<Landmark className="h-5 w-5" />} />
@@ -375,17 +381,21 @@ function OverviewSection({
         </Card>
 
         <Card>
-          <h2 className="text-lg font-black text-slate-950 dark:text-white">Konfirmasi earning estimasi</h2>
+          <h2 className="text-lg font-black text-slate-950 dark:text-white">Rekonsiliasi dulu, baru konfirmasi</h2>
           <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Gunakan hanya setelah pendapatan iklan benar-benar diterima dan direkonsiliasi. Aksi ini memindahkan saldo
-            pending member ke saldo tersedia melalui ledger.
+            Klik kandidat belum earning. Input laporan pendapatan agregat provider (biasanya H+1) dan proses periodenya
+            di tab Rekonsiliasi; hasil lolos masuk saldo pending member. Konfirmasi di sini hanya memindahkan saldo
+            pending yang sudah direkonsiliasi ke saldo tersedia melalui ledger.
           </p>
+          <button className={`${secondaryButtonClass} mt-4 w-full`} onClick={() => goTab('reconciliation')}>
+            <Scale className="h-4 w-4" /> Buka tab Rekonsiliasi
+          </button>
           <button
             className={`${primaryButtonClass} mt-4 w-full`}
             disabled={summary.estimated_earnings_count === 0}
             onClick={() => void confirmEarnings()}
           >
-            Konfirmasi {formatNumber(summary.estimated_earnings_count)} earning ({formatIdr(summary.estimated_earnings)})
+            Konfirmasi {formatNumber(summary.estimated_earnings_count)} earning pending ({formatIdr(summary.estimated_earnings)})
           </button>
           <button className={`${secondaryButtonClass} mt-3 w-full`} onClick={() => goTab('earnings')}>
             Lihat rincian earning
@@ -561,7 +571,7 @@ function MembersSection({ notify, refreshOverview }: SectionProps) {
               ['Raw visit', formatNumber(detail.stats.raw_visits)],
               ['Klik valid', formatNumber(detail.stats.valid_clicks)],
               ['Klik invalid', formatNumber(detail.stats.invalid_clicks)],
-              ['Billable event', formatNumber(detail.stats.billable_events)],
+              ['Klik kandidat', formatNumber(detail.stats.billable_events)],
             ].map(([label, value]) => (
               <div key={label} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/5">
                 <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{label}</p>
@@ -676,7 +686,7 @@ function MembersSection({ notify, refreshOverview }: SectionProps) {
                       <p className="truncate font-bold text-slate-900 dark:text-white">{link.title || link.code}</p>
                       <p className="break-all text-xs font-bold text-cyan-700 dark:text-cyan-300">{link.short_url}</p>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        {formatNumber(link.billable_events_count)} billable · {formatNumber(link.invalid_clicks_count)} invalid
+                        {formatNumber(link.billable_events_count)} kandidat · {formatNumber(link.invalid_clicks_count)} invalid
                       </p>
                       <span className="mt-2 inline-block"><Badge tone={statusTone(link.status)}>{statusLabel(link.status)}</Badge></span>
                     </li>
@@ -794,7 +804,7 @@ function LinksSection({ notify, refreshOverview }: SectionProps) {
                 <p className="mt-1 text-xs text-slate-400">
                   Pemilik {link.owner ? `${link.owner.name} (${link.owner.email})` : '-'} ·{' '}
                   {formatNumber(link.raw_visits_count)} raw · {formatNumber(link.valid_clicks_count)} valid ·{' '}
-                  {formatNumber(link.invalid_clicks_count)} invalid · {formatNumber(link.billable_events_count)} billable ·{' '}
+                  {formatNumber(link.invalid_clicks_count)} invalid · {formatNumber(link.billable_events_count)} kandidat ·{' '}
                   Dibuat {formatDate(link.created_at)}
                 </p>
               </div>
@@ -1611,15 +1621,15 @@ function EarningsSection({
 
   async function confirm(userId?: string, label?: string) {
     const question = userId
-      ? `Konfirmasi semua earning estimasi milik ${label ?? 'member ini'}? Saldo pending-nya berpindah ke saldo tersedia.`
-      : 'Konfirmasi SEMUA earning estimasi semua member? Lakukan hanya setelah pendapatan iklan diterima dan direkonsiliasi.'
+      ? `Konfirmasi semua earning pending (sudah direkonsiliasi) milik ${label ?? 'member ini'}? Saldo pending-nya berpindah ke saldo tersedia.`
+      : 'Konfirmasi SEMUA earning pending semua member? Hanya earning yang sudah lolos rekonsiliasi pendapatan provider yang terkonfirmasi; klik kandidat yang menunggu rekonsiliasi tidak ikut.'
     if (!window.confirm(question)) return
     try {
       await api('/api/admin/earnings/confirm', {
         method: 'POST',
         body: jsonBody(userId ? { user_id: userId } : {}),
       })
-      notify(userId ? `Earning estimasi ${label ?? 'member'} dikonfirmasi.` : 'Semua earning estimasi dikonfirmasi.')
+      notify(userId ? `Earning pending ${label ?? 'member'} dikonfirmasi.` : 'Semua earning pending hasil rekonsiliasi dikonfirmasi.')
       await load()
       await refreshOverview()
     } catch (err) {
@@ -1633,8 +1643,9 @@ function EarningsSection({
         <div>
           <h2 className="text-lg font-black text-slate-950 dark:text-white">Earning member</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Estimasi menunggu: {formatNumber(overview.summary.estimated_earnings_count)} record senilai{' '}
+            Pending hasil rekonsiliasi: {formatNumber(overview.summary.estimated_earnings_count)} record senilai{' '}
             {formatIdr(overview.summary.estimated_earnings)}. Konfirmasi memindahkan saldo pending ke saldo tersedia.
+            Klik kandidat yang masih menunggu rekonsiliasi belum punya nominal dan diproses di tab Rekonsiliasi.
           </p>
         </div>
         <button
@@ -1642,17 +1653,19 @@ function EarningsSection({
           disabled={overview.summary.estimated_earnings_count === 0}
           onClick={() => void confirm()}
         >
-          <CheckCircle2 className="h-4 w-4" /> Konfirmasi semua estimasi
+          <CheckCircle2 className="h-4 w-4" /> Konfirmasi semua pending
         </button>
       </div>
 
       <div className="mt-5 max-w-xs">
         <select aria-label="Filter status earning" className={inputClass} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">Semua status</option>
-          <option value="estimated">Estimasi (menunggu)</option>
+          <option value="awaiting_reconciliation">Menunggu rekonsiliasi</option>
+          <option value="estimated">Pending (sudah direkonsiliasi)</option>
           <option value="confirmed">Terkonfirmasi</option>
+          <option value="reconciliation_rejected">Ditolak rekonsiliasi</option>
           <option value="rejected">Ditolak</option>
-          <option value="reversed">Dibalik</option>
+          <option value="reversed">Dibalikkan</option>
         </select>
       </div>
 
@@ -1669,7 +1682,9 @@ function EarningsSection({
               <div>
                 <p className="text-lg font-black text-slate-950 dark:text-white">
                   {formatIdr(earning.amount)}{' '}
-                  <span className="text-xs font-bold text-slate-400">CPM snapshot {formatIdr(earning.cpm_snapshot)}</span>
+                  {Number(earning.cpm_snapshot ?? 0) > 0 && earning.status !== 'awaiting_reconciliation' && (
+                    <span className="text-xs font-bold text-slate-400">CPM snapshot {formatIdr(earning.cpm_snapshot ?? 0)}</span>
+                  )}
                 </p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
                   {earning.user ? `${earning.user.name} (${earning.user.email})` : 'Member tidak diketahui'} · Link /
@@ -2074,7 +2089,17 @@ function SettingsSection({
   refreshOverview,
 }: SectionProps & { initial: SettingsMap }) {
   // Nilai awal dari overview; tab ini remount tiap dibuka sehingga selalu segar.
-  const [settings, setSettings] = useState<SettingsMap>(initial)
+  const [settings, setSettings] = useState<SettingsMap>(() => ({
+    article_1_seconds: '25',
+    article_2_seconds: '15',
+    article_3_seconds: '15',
+    final_countdown_seconds: '5',
+    reconciliation_valid_threshold_idr: '60',
+    reconciliation_reject_threshold_idr: '50',
+    publisher_revenue_share_percent: '70',
+    reconciliation_include_landing: '0',
+    ...initial,
+  }))
   const [saving, setSaving] = useState(false)
 
   const cpm = Number(settings.publisher_cpm_idr ?? 0)
@@ -2097,8 +2122,14 @@ function SettingsSection({
           countdown_seconds: Number(settings.countdown_seconds ?? 5),
           duplicate_window_hours: Number(settings.duplicate_window_hours ?? 24),
           article_stages_count: Number(settings.article_stages_count ?? 1),
-          article_min_seconds: Number(settings.article_min_seconds ?? 0),
+          article_1_seconds: Number(settings.article_1_seconds ?? 25),
+          article_2_seconds: Number(settings.article_2_seconds ?? 15),
+          article_3_seconds: Number(settings.article_3_seconds ?? 15),
           final_countdown_seconds: Number(settings.final_countdown_seconds ?? 5),
+          reconciliation_valid_threshold_idr: Number(settings.reconciliation_valid_threshold_idr ?? 60),
+          reconciliation_reject_threshold_idr: Number(settings.reconciliation_reject_threshold_idr ?? 50),
+          publisher_revenue_share_percent: Number(settings.publisher_revenue_share_percent ?? 70),
+          reconciliation_include_landing: isOn(settings.reconciliation_include_landing) ? '1' : '0',
           scroll_required: isOn(settings.scroll_required) ? '1' : '0',
           landing_ads_enabled: isOn(settings.landing_ads_enabled) ? '1' : '0',
           final_ads_enabled: isOn(settings.final_ads_enabled) ? '1' : '0',
@@ -2117,7 +2148,7 @@ function SettingsSection({
     key: string,
     label: string,
     hint: string,
-    options: { min?: number; max?: number } = {},
+    options: { min?: number; max?: number; step?: string } = {},
   ) => (
     <div>
       <label className={labelClass} htmlFor={`setting-${key}`}>{label}</label>
@@ -2125,7 +2156,7 @@ function SettingsSection({
         id={`setting-${key}`}
         className={inputClass}
         type="number"
-        step="1"
+        step={options.step ?? '1'}
         min={options.min}
         max={options.max}
         value={settings[key] ?? ''}
@@ -2150,7 +2181,7 @@ function SettingsSection({
       <form className="grid gap-5 md:grid-cols-2" onSubmit={save}>
         <div className="rounded-3xl border border-cyan-200 bg-cyan-50 p-4 dark:border-cyan-400/20 dark:bg-cyan-400/10 md:col-span-2">
           <label className={labelClass} htmlFor="setting-publisher_cpm_idr">
-            CPM publisher — contoh/estimasi (Rp per 1.000 billable event)
+            CPM publisher — hanya contoh ilustrasi (Rp per 1.000 klik kandidat)
           </label>
           <input
             id="setting-publisher_cpm_idr"
@@ -2162,21 +2193,45 @@ function SettingsSection({
             onChange={(e) => set('publisher_cpm_idr', e.target.value)}
           />
           <p className="mt-3 text-sm leading-6 text-slate-700 dark:text-slate-200">
-            Padanan per klik: <strong>{formatIdr(perClick)} per billable event</strong> (CPM ÷ 1.000).
+            Padanan ilustrasi: <strong>{formatIdr(perClick)} per klik kandidat</strong> (CPM ÷ 1.000).
             Contoh target {formatIdr(35)}/klik berarti CPM {formatIdr(35000)}.
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-            Angka ini contoh/estimasi untuk perhitungan earning, bukan janji tarif ke member. Sesuaikan hanya
-            berdasarkan pendapatan jaringan iklan/sponsor yang benar-benar diterima.
+            Angka ini BUKAN tarif earning dan bukan janji ke member. Earning sebenarnya ditentukan rekonsiliasi
+            pendapatan agregat provider (biasanya H+1) di tab Rekonsiliasi: pool harian dibagi rata ke klik kandidat,
+            lalu bagian publisher dikreditkan ke saldo pending.
           </p>
         </div>
 
         {numberField('minimum_withdrawal_idr', 'Minimum withdrawal (Rp)', 'Saldo tersedia minimum agar member bisa mengajukan payout.', { min: 1 })}
         {numberField('withdrawal_fee_idr', 'Biaya withdrawal (Rp)', 'Dipotong dari nominal payout member.', { min: 0 })}
         {numberField('countdown_seconds', 'Countdown halaman landing (detik)', 'Waktu tunggu di halaman awal sebelum tombol lanjut aktif.', { min: 0, max: 60 })}
-        {numberField('final_countdown_seconds', 'Countdown halaman final (detik)', 'Waktu tunggu terakhir sebelum tautan tujuan dibuka.', { min: 0, max: 60 })}
-        {numberField('article_min_seconds', 'Detik minimum per artikel', 'Pengunjung harus berada di tiap artikel minimal selama ini sebelum bisa lanjut.', { min: 0, max: 300 })}
-        {numberField('duplicate_window_hours', 'Jendela duplikat visitor (jam)', 'Kunjungan berulang dari visitor yang sama dalam jendela ini tidak dihitung billable lagi.', { min: 1, max: 720 })}
+        {numberField('article_1_seconds', 'Artikel 1 — detik minimum', 'Pengunjung harus berada di artikel tahap 1 minimal selama ini sebelum bisa lanjut. Bawaan 25 detik.', { min: 0, max: 300 })}
+        {numberField('article_2_seconds', 'Artikel 2 — detik minimum', 'Pengunjung harus berada di artikel tahap 2 minimal selama ini sebelum bisa lanjut. Bawaan 15 detik.', { min: 0, max: 300 })}
+        {numberField('article_3_seconds', 'Artikel 3 — detik minimum', 'Pengunjung harus berada di artikel tahap 3 minimal selama ini sebelum bisa lanjut. Bawaan 15 detik.', { min: 0, max: 300 })}
+        {numberField('final_countdown_seconds', 'Countdown halaman final (detik)', 'Waktu tunggu terakhir sebelum tautan tujuan dibuka. Bawaan 5 detik.', { min: 0, max: 60 })}
+        {numberField('duplicate_window_hours', 'Jendela duplikat visitor (jam)', 'Kunjungan berulang dari visitor yang sama dalam jendela ini tidak menjadi klik kandidat lagi.', { min: 1, max: 720 })}
+
+        <div className="rounded-3xl border border-cyan-200 bg-cyan-50 p-4 dark:border-cyan-400/20 dark:bg-cyan-400/10 md:col-span-2">
+          <h3 className="font-black text-slate-950 dark:text-white">Ambang rekonsiliasi pendapatan provider</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
+            Rata-rata pool pendapatan harian per klik kandidat dibandingkan dengan ambang ini di tab Rekonsiliasi.
+            Ambang tolak harus lebih kecil dari ambang lolos; nilai di antaranya ditahan untuk keputusan manual.
+          </p>
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
+            {numberField('reconciliation_valid_threshold_idr', 'Ambang lolos (Rp/klik)', 'Rata-rata ≥ angka ini: periode otomatis lolos. Bawaan Rp60.', { min: 0, step: 'any' })}
+            {numberField('reconciliation_reject_threshold_idr', 'Ambang tolak (Rp/klik)', 'Rata-rata < angka ini: periode ditolak. Bawaan Rp50.', { min: 0, step: 'any' })}
+            {numberField('publisher_revenue_share_percent', 'Bagian publisher (%)', 'Persentase rata-rata per klik yang dikreditkan ke saldo pending member. Bawaan 70%.', { min: 0, max: 100, step: 'any' })}
+          </div>
+          <div className="mt-4">
+            <Toggle
+              label="Sertakan placement landing dalam rekonsiliasi"
+              hint="Bila aktif, pendapatan placement landing ikut pool dan klik kandidat dari landing ikut dihitung. Bawaan nonaktif."
+              checked={isOn(settings.reconciliation_include_landing)}
+              onChange={(value) => set('reconciliation_include_landing', value ? '1' : '0')}
+            />
+          </div>
+        </div>
 
         <div>
           <label className={labelClass} htmlFor="setting-article_stages_count">Jumlah tahap artikel</label>

@@ -108,6 +108,10 @@
                 @if (!empty($error))
                     <p class="flow-error" role="alert">{{ $error }}</p>
                 @endif
+                <p class="continue-hint" id="stage-timer" aria-live="polite">
+                    Timer tahap ini: <strong id="stage-timer-seconds">{{ $remainingSeconds }}</strong>
+                    dari {{ $stageSeconds ?? $remainingSeconds }} detik
+                </p>
                 <p class="continue-hint" id="continue-hint">
                     @if ($scrollRequired)
                         Scroll ke bawah untuk melanjutkan.
@@ -156,6 +160,7 @@
     var minWaitAt = {{ $minWaitTimestamp }} * 1000;
     var scrollRequired = {{ $scrollRequired ? 'true' : 'false' }};
     var button = document.getElementById('continue-button');
+    var timerSeconds = document.getElementById('stage-timer-seconds');
     var hint = document.getElementById('continue-hint');
     var scrollInput = document.getElementById('scroll-completed');
     var progressBar = document.getElementById('reading-progress-bar');
@@ -177,6 +182,7 @@
         var remaining = Math.max(0, Math.ceil((minWaitAt - Date.now()) / 1000));
         if (progressBar) progressBar.style.width = (state.fraction * 100) + '%';
         scrollInput.value = state.completed ? '1' : '0';
+        if (timerSeconds) timerSeconds.textContent = remaining;
         button.disabled = !(state.completed && remaining <= 0);
 
         if (state.completed && remaining <= 0) {

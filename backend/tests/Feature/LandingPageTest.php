@@ -41,7 +41,7 @@ class LandingPageTest extends TestCase
             ->assertSee('Kalkulator estimasi', false)
             ->assertSee('Tarif contoh &amp; pembayaran', false)
             ->assertSee('Tidak semua klik', false)
-            ->assertSee('Billable event', false)
+            ->assertSee('Klik kandidat', false)
             ->assertSee('Untuk siapa', false)
             ->assertSee('Keamanan &amp; anti-fraud', false)
             ->assertSee('Pertanyaan umum', false)

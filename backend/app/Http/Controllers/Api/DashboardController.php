@@ -33,6 +33,10 @@ class DashboardController extends Controller
             ->groupBy('status')
             ->pluck('total', 'status');
 
+        $candidateCount = EarningRecord::query()->where('user_id', $user->id)->where('status', 'awaiting_reconciliation')->count();
+        $candidateAmount = EarningRecord::query()->where('user_id', $user->id)->where('status', 'awaiting_reconciliation')->sum('amount');
+        $rejectedCount = EarningRecord::query()->where('user_id', $user->id)->where('status', 'reconciliation_rejected')->count();
+        $rejectedAmount = EarningRecord::query()->where('user_id', $user->id)->where('status', 'reconciliation_rejected')->sum('amount');
         $estimated = EarningRecord::query()->where('user_id', $user->id)->where('status', 'estimated')->sum('amount');
         $confirmed = EarningRecord::query()->where('user_id', $user->id)->where('status', 'confirmed')->sum('amount');
         $lifetime = EarningRecord::query()->where('user_id', $user->id)->whereIn('status', ['estimated', 'confirmed'])->sum('amount');
@@ -47,6 +51,8 @@ class DashboardController extends Controller
                 'valid_clicks' => ShortlinkEvent::query()->where('user_id', $user->id)->where('status', 'valid_click')->whereBetween('created_at', [$start, $end])->count(),
                 'invalid_clicks' => ShortlinkEvent::query()->where('user_id', $user->id)->where('status', 'invalid_click')->whereBetween('created_at', [$start, $end])->count(),
                 'billable_events' => ShortlinkEvent::query()->where('user_id', $user->id)->where('status', 'billable_event')->whereBetween('created_at', [$start, $end])->count(),
+                'candidate_clicks' => ShortlinkEvent::query()->where('user_id', $user->id)->where('status', 'candidate_click')->whereBetween('created_at', [$start, $end])->count(),
+                'reconciliation_rejected' => ShortlinkEvent::query()->where('user_id', $user->id)->where('status', 'reconciliation_rejected')->whereBetween('created_at', [$start, $end])->count(),
             ];
         }
 
@@ -59,6 +65,15 @@ class DashboardController extends Controller
                     'valid_clicks' => (int) ($counts['valid_click'] ?? 0),
                     'invalid_clicks' => (int) ($counts['invalid_click'] ?? 0),
                     'billable_events' => (int) ($counts['billable_event'] ?? 0),
+                    'candidate_clicks' => (int) ($counts['candidate_click'] ?? 0),
+                    'candidate_earnings_count' => $candidateCount,
+                    'candidate_earnings_amount' => Presenter::money($candidateAmount),
+                    'awaiting_reconciliation_count' => $candidateCount,
+                    'awaiting_reconciliation_amount' => Presenter::money($candidateAmount),
+                    'reconciliation_rejected_count' => $rejectedCount,
+                    'reconciliation_rejected_amount' => Presenter::money($rejectedAmount),
+                    'reconciliation_rejected_clicks' => (int) ($counts['reconciliation_rejected'] ?? 0),
+                    'today_candidate_clicks' => (int) ($todayCounts['candidate_click'] ?? 0),
                     'today_valid_clicks' => (int) ($todayCounts['valid_click'] ?? 0),
                     'today_billable_events' => (int) ($todayCounts['billable_event'] ?? 0),
                     'estimated_earnings' => Presenter::money($estimated),
