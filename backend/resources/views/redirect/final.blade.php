@@ -2,11 +2,12 @@
 
 @section('title', 'Langkah terakhir menuju tautan tujuan')
 @section('description', 'Langkah terakhir sebelum diarahkan ke tautan tujuan melalui DinozLink.')
+@section('compact-footer', '1')
 
 @push('head')
     <meta name="robots" content="noindex,nofollow">
     <style>
-        .final-wrap{padding:52px 0 88px;display:grid;place-items:center}
+        .final-wrap{padding:52px 0 36px;display:grid;place-items:center}
         .final-card{width:min(720px,100%);background:rgba(255,255,255,.97);border:1.5px solid rgba(14,143,168,.28);border-radius:30px;box-shadow:var(--shadow);padding:clamp(26px,5vw,44px);text-align:center;min-width:0}
         .final-card .final-logo{height:96px;width:auto;object-fit:contain;margin:0 auto}
         .final-card h1{font-size:clamp(30px,5.4vw,44px);margin:18px 0 12px}
@@ -19,11 +20,11 @@
         .destination small{display:block;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
         .final-count{font-size:58px;font-weight:950;letter-spacing:-.05em;line-height:1;color:var(--teal);margin:26px 0 4px}
         .final-count-label{color:var(--muted);margin:0 0 8px;font-size:14.5px}
-        .final-button{width:100%;max-width:520px;padding:17px 28px;font-size:17px;margin-top:16px}
+        .final-button{width:auto;min-width:220px;max-width:min(300px,100%);min-height:46px;padding:12px 24px;font-size:15px;margin-top:16px}
         .flow-error{border:1px solid #fecdd3;background:#fff5f6;color:#9f1239;border-radius:16px;padding:14px 16px;margin:20px 0 0;font-weight:650;line-height:1.6}
         .final-note{margin:20px auto 0;max-width:560px;color:var(--muted);font-size:13.5px;line-height:1.65}
         .final-note a{font-weight:750;color:var(--teal-deep)}
-        @media(max-width:640px){.final-wrap{padding:30px 0 64px}.final-card{border-radius:24px}}
+        @media(max-width:640px){.final-wrap{padding:30px 0 28px}.final-card{border-radius:24px}}
     </style>
 @endpush
 
