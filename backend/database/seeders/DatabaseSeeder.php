@@ -2,10 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Models\Article;
 use App\Models\ReservedSlug;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\WalletService;
+use App\Support\DefaultArticles;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -19,6 +21,24 @@ class DatabaseSeeder extends Seeder
 
         foreach ((array) config('dinozlink.reserved_slugs', []) as $slug) {
             ReservedSlug::query()->firstOrCreate(['slug' => strtolower((string) $slug)]);
+        }
+
+        // Artikel contoh tahap 1-3 (konten sama dengan migration).
+        // firstOrCreate per stage: suntingan admin tidak tertimpa.
+        // Tidak ada script iklan yang di-seed.
+        foreach (DefaultArticles::all() as $article) {
+            Article::query()->firstOrCreate(
+                ['stage' => $article['stage']],
+                [
+                    'slug' => $article['slug'],
+                    'title' => $article['title'],
+                    'excerpt' => $article['excerpt'],
+                    'body' => $article['body'],
+                    'author_name' => $article['author_name'],
+                    'is_published' => true,
+                    'published_at' => now(),
+                ]
+            );
         }
 
         $adminEmail = env('ADMIN_EMAIL');

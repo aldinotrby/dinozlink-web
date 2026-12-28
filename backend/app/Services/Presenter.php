@@ -3,6 +3,9 @@
 namespace App\Services;
 
 use App\Models\AbuseReport;
+use App\Models\AdSlot;
+use App\Models\Article;
+use App\Models\AuditLog;
 use App\Models\EarningRecord;
 use App\Models\Shortlink;
 use App\Models\User;
@@ -14,7 +17,7 @@ class Presenter
 {
     public static function user(User $user): array
     {
-        return [
+        $data = [
             'id' => $user->public_id,
             'name' => $user->name,
             'email' => $user->email,
@@ -27,6 +30,67 @@ class Presenter
             'email_verified' => $user->hasVerifiedEmail(),
             'two_factor_enabled' => $user->hasConfirmedTwoFactor(),
             'created_at' => $user->created_at?->toIso8601String(),
+        ];
+        if (isset($user->shortlinks_count)) {
+            $data['links_count'] = (int) $user->shortlinks_count;
+        }
+        if ($user->relationLoaded('wallet')) {
+            $data['wallet'] = $user->wallet ? self::wallet($user->wallet) : null;
+        }
+
+        return $data;
+    }
+
+    public static function adSlot(AdSlot $slot): array
+    {
+        return [
+            'id' => $slot->public_id,
+            'placement' => $slot->placement,
+            'name' => $slot->name,
+            'platform' => $slot->platform,
+            'ad_type' => $slot->ad_type,
+            'position' => $slot->position,
+            'render_mode' => $slot->render_mode,
+            'code' => $slot->code,
+            'is_active' => (bool) $slot->is_active,
+            'sort_order' => (int) $slot->sort_order,
+            'notes' => $slot->notes,
+            'created_at' => $slot->created_at?->toIso8601String(),
+            'updated_at' => $slot->updated_at?->toIso8601String(),
+        ];
+    }
+
+    public static function article(Article $article): array
+    {
+        return [
+            'id' => $article->public_id,
+            'stage' => (int) $article->stage,
+            'slug' => $article->slug,
+            'title' => $article->title,
+            'excerpt' => $article->excerpt,
+            'body' => $article->body,
+            'cover_url' => $article->cover_url,
+            'author_name' => $article->author_name,
+            'is_published' => (bool) $article->is_published,
+            'published_at' => $article->published_at?->toIso8601String(),
+            'created_at' => $article->created_at?->toIso8601String(),
+            'updated_at' => $article->updated_at?->toIso8601String(),
+        ];
+    }
+
+    public static function auditLog(AuditLog $log): array
+    {
+        return [
+            'id' => $log->id,
+            'action' => $log->action,
+            'target_type' => $log->target_type,
+            'target_id' => $log->target_id,
+            'old_values' => $log->old_values,
+            'new_values' => $log->new_values,
+            'actor' => $log->relationLoaded('actor') && $log->actor
+                ? self::user($log->actor)
+                : null,
+            'created_at' => $log->created_at?->toIso8601String(),
         ];
     }
 
@@ -88,7 +152,7 @@ class Presenter
 
     public static function earning(EarningRecord $earning): array
     {
-        return [
+        $data = [
             'id' => $earning->public_id,
             'amount' => self::money($earning->amount),
             'currency' => $earning->currency,
@@ -100,6 +164,11 @@ class Presenter
             'confirmed_at' => $earning->confirmed_at?->toIso8601String(),
             'created_at' => $earning->created_at?->toIso8601String(),
         ];
+        if ($earning->relationLoaded('user')) {
+            $data['user'] = $earning->user ? self::user($earning->user) : null;
+        }
+
+        return $data;
     }
 
     public static function withdrawal(Withdrawal $withdrawal, bool $admin = false): array

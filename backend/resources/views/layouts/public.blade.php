@@ -270,6 +270,17 @@
         .error{color:var(--red);font-size:14px;margin-top:6px}
         .success{border:1px solid #bbf7d0;background:#f0fdf4;color:#166534;border-radius:16px;padding:14px;margin-bottom:18px}
 
+        /* ---------- Ad slots ---------- */
+        .ad-slot{position:relative;margin:30px auto;max-width:100%;text-align:center;clear:both}
+        .ad-slot-label{display:block;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+        .ad-slot-code{max-width:100%;overflow:hidden;margin:0 auto}
+        .ad-slot-code img,.ad-slot-code iframe,.ad-slot-code video{max-width:100%}
+        .ad-slot-frame{display:block;width:100%;min-height:160px;border:0;background:#fff;margin:0 auto}
+        .ad-slot-sidebar{margin:0 auto 26px}
+        .ad-slot-sticky_bottom{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:55;width:min(760px,100%);margin:0;background:rgba(255,255,255,.97);border-top:1px solid var(--line);box-shadow:0 -14px 36px rgba(11,42,63,.18);padding:7px 14px 12px}
+        .ad-slot-sticky_bottom .ad-slot-label{margin-bottom:4px}
+        .ad-slot-sticky_bottom .ad-slot-frame{min-height:90px}
+
         /* ---------- Footer ---------- */
         footer{position:relative;z-index:1;margin-top:96px;border-top:1px solid var(--line);background:rgba(255,255,255,.88);backdrop-filter:blur(14px)}
         .foot-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:36px;padding:50px 0 40px}

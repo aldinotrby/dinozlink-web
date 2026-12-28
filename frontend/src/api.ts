@@ -73,3 +73,27 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<A
 export function jsonBody(value: unknown): string {
   return JSON.stringify(value)
 }
+
+/**
+ * URL absolut ke backend untuk halaman non-API (mis. pratinjau iklan).
+ * Di development, VITE_BACKEND_URL menunjuk Laragon karena proxy Vite
+ * hanya meneruskan /api dan /sanctum. Di production satu domain, kosong
+ * berarti relatif terhadap origin frontend.
+ */
+export function backendUrl(path: string): string {
+  const base = (
+    (import.meta.env.VITE_BACKEND_URL as string | undefined)?.replace(/\/$/, '') ||
+    API_BASE
+  )
+  return `${base}${path}`
+}
+
+/** Tambahkan query string, melewati nilai kosong. */
+export function withQuery(path: string, params: Record<string, string | undefined>): string {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value) query.set(key, value)
+  }
+  const text = query.toString()
+  return text ? `${path}?${text}` : path
+}
