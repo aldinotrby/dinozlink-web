@@ -29,6 +29,18 @@ class WalletService
         ], $referenceType, $referenceId, 'Estimasi earning masuk saldo pending');
     }
 
+    /**
+     * Debit saldo pending untuk membalik kredit rekonsiliasi. Ledger
+     * tetap append-only: kredit lama tidak diubah, reversal adalah
+     * baris debit baru yang idempoten lewat kuncinya.
+     */
+    public function reversePendingEarning(User $user, string $amount, string $idempotencyKey, ?int $referenceId = null, ?int $createdBy = null): WalletTransaction
+    {
+        return $this->mutate($user, $amount, 'earning_reconciliation_reversal', 'debit', $idempotencyKey, [
+            'pending' => '-'.$amount,
+        ], 'earning_record', $referenceId, 'Reversal rekonsiliasi: kredit pending ditarik kembali', $createdBy, true);
+    }
+
     public function confirmEarning(User $user, string $amount, string $idempotencyKey, ?int $referenceId = null, ?int $createdBy = null): WalletTransaction
     {
         return $this->mutate($user, $amount, 'earning_credit', 'credit', $idempotencyKey, [

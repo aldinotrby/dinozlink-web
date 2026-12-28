@@ -75,7 +75,7 @@ class RedirectController extends Controller
             'total_stages' => $this->totalStages($settings),
             'stage_started_at' => now(),
             'issued_at' => now(),
-            'min_wait_until' => now()->addSeconds($this->articleMinSeconds($settings)),
+            'min_wait_until' => now()->addSeconds($this->articleSeconds($settings, 1)),
             'expires_at' => now()->addMinutes(30),
         ]);
 
@@ -112,7 +112,7 @@ class RedirectController extends Controller
         $totalStages = max(1, (int) $session->total_stages);
 
         if ($currentStage > $totalStages) {
-            return $this->renderFinal($link, $session, $data['token'], $adSlots,
+            return $this->renderFinal($link, $session, $data['token'], $settings, $adSlots,
                 'Anda sudah berada di langkah terakhir. Gunakan tombol di halaman ini untuk menuju tautan tujuan.', 422);
         }
 
@@ -142,7 +142,7 @@ class RedirectController extends Controller
         $isFinal = $nextStage > $totalStages;
         $waitSeconds = $isFinal
             ? $this->finalCountdownSeconds($settings)
-            : $this->articleMinSeconds($settings);
+            : $this->articleSeconds($settings, $nextStage);
 
         $plainToken = $this->rotateToken($session, $nextStage, $waitSeconds);
         if ($plainToken === null) {
@@ -154,7 +154,7 @@ class RedirectController extends Controller
         $session->refresh();
 
         return $isFinal
-            ? $this->renderFinal($link, $session, $plainToken, $adSlots)
+            ? $this->renderFinal($link, $session, $plainToken, $settings, $adSlots)
             : $this->renderArticle($link, $session, $plainToken, $settings, $adSlots);
     }
 
@@ -196,7 +196,7 @@ class RedirectController extends Controller
         if (now()->lt($session->min_wait_until)) {
             $remaining = max(1, (int) ceil(now()->diffInSeconds($session->min_wait_until, false)));
 
-            return $this->renderFinal($link, $session, $data['token'], $adSlots,
+            return $this->renderFinal($link, $session, $data['token'], $settings, $adSlots,
                 "Tunggu {$remaining} detik lagi sebelum menuju tautan tujuan.", 422, showDestination: true);
         }
 
@@ -243,12 +243,13 @@ class RedirectController extends Controller
                 ->header('Referrer-Policy', 'no-referrer');
         }
 
+        // Lolos anti-fraud hanya menjadi kandidat rekonsiliasi: belum
+        // valid/billable dan belum ada kredit wallet sampai laporan
+        // pendapatan provider tanggal ini direkonsiliasi.
         DB::transaction(function () use ($link, $session, $visitorHash, $request, $earnings): void {
-            $this->recordEvent($link, $session, 'valid_click', null, $visitorHash, $request);
-            $billable = $this->recordEvent($link, $session, 'billable_event', null, $visitorHash, $request);
-            $link->increment('valid_clicks_count');
-            $link->increment('billable_events_count');
-            $earnings->recordBillableEvent($link, $billable);
+            $candidate = $this->recordEvent($link, $session, 'candidate_click', null, $visitorHash, $request);
+            $link->increment('candidate_clicks_count');
+            $earnings->recordCandidateClick($link, $candidate);
         });
 
         return redirect()->away($destination, 302)
@@ -346,6 +347,7 @@ class RedirectController extends Controller
             'token' => $plainToken,
             'minWaitTimestamp' => $session->min_wait_until->timestamp,
             'remainingSeconds' => max(0, (int) ceil(now()->diffInSeconds($session->min_wait_until, false))),
+            'stageSeconds' => $this->articleSeconds($settings, $stage),
             'scrollRequired' => $this->scrollRequired($settings),
             'adSlots' => $adSlots->activeSlots('article_'.$stage),
             'error' => $error,
@@ -358,6 +360,7 @@ class RedirectController extends Controller
         Shortlink $link,
         MonetizationSession $session,
         string $plainToken,
+        SettingsService $settings,
         AdSlotService $adSlots,
         ?string $error = null,
         int $status = 200,
@@ -373,6 +376,7 @@ class RedirectController extends Controller
             'token' => $plainToken,
             'minWaitTimestamp' => $session->min_wait_until->timestamp,
             'remainingSeconds' => max(0, (int) ceil(now()->diffInSeconds($session->min_wait_until, false))),
+            'finalSeconds' => $this->finalCountdownSeconds($settings),
             'adSlots' => $adSlots->activeSlots('final'),
             'error' => $error,
             'showDestination' => $showDestination,
@@ -498,9 +502,17 @@ class RedirectController extends Controller
         return max(1, min(3, $settings->integer('article_stages_count', 3)));
     }
 
-    private function articleMinSeconds(SettingsService $settings): int
+    /**
+     * Timer minimum per tahap artikel: tahap 1/2/3 punya setting
+     * sendiri (bawaan 25/15/15 detik) dan ditegakkan server lewat
+     * min_wait_until, bukan hanya hitung mundur di browser.
+     */
+    private function articleSeconds(SettingsService $settings, int $stage): int
     {
-        return max(0, min(300, $settings->integer('article_min_seconds', 5)));
+        $defaults = [1 => 25, 2 => 15, 3 => 15];
+        $stage = max(1, min(3, $stage));
+
+        return max(0, min(300, $settings->integer("article_{$stage}_seconds", $defaults[$stage])));
     }
 
     private function finalCountdownSeconds(SettingsService $settings): int
@@ -540,7 +552,7 @@ class RedirectController extends Controller
         $duplicate = ShortlinkEvent::query()
             ->where('shortlink_id', $link->id)
             ->where('visitor_hash', $visitorHash)
-            ->where('status', 'billable_event')
+            ->whereIn('status', ['candidate_click', 'valid_click', 'billable_event'])
             ->where('created_at', '>=', now()->subHours($windowHours))
             ->exists();
 

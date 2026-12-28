@@ -3,10 +3,13 @@
 namespace App\Services;
 
 use App\Models\AbuseReport;
+use App\Models\AdRevenueReport;
 use App\Models\AdSlot;
 use App\Models\Article;
 use App\Models\AuditLog;
 use App\Models\EarningRecord;
+use App\Models\ProviderApiCredential;
+use App\Models\RevenueReconciliation;
 use App\Models\Shortlink;
 use App\Models\User;
 use App\Models\Wallet;
@@ -107,6 +110,7 @@ class Presenter
             'is_expired' => $link->isExpired(),
             'expires_at' => $link->expires_at?->toIso8601String(),
             'raw_visits_count' => (int) $link->raw_visits_count,
+            'candidate_clicks_count' => (int) ($link->candidate_clicks_count ?? 0),
             'valid_clicks_count' => (int) $link->valid_clicks_count,
             'invalid_clicks_count' => (int) $link->invalid_clicks_count,
             'billable_events_count' => (int) $link->billable_events_count,
@@ -158,6 +162,17 @@ class Presenter
             'currency' => $earning->currency,
             'cpm_snapshot' => self::money($earning->cpm_snapshot),
             'status' => $earning->status,
+            'estimated_amount' => $earning->estimated_amount !== null ? self::money($earning->estimated_amount) : null,
+            'reconciliation_date' => $earning->reconciliation_date?->toDateString(),
+            'revenue_reconciliation_id' => $earning->relationLoaded('revenueReconciliation') && $earning->revenueReconciliation
+                ? $earning->revenueReconciliation->public_id
+                : null,
+            'provider_revenue_per_click_idr' => $earning->provider_revenue_per_click_idr !== null
+                ? self::money($earning->provider_revenue_per_click_idr) : null,
+            'publisher_cap_idr' => $earning->publisher_cap_idr !== null
+                ? self::money($earning->publisher_cap_idr) : null,
+            'reconciled_at' => $earning->reconciled_at?->toIso8601String(),
+            'rejection_reason' => $earning->rejection_reason,
             'shortlink' => $earning->relationLoaded('shortlink') && $earning->shortlink
                 ? ['code' => $earning->shortlink->code, 'title' => $earning->shortlink->title]
                 : null,
@@ -169,6 +184,77 @@ class Presenter
         }
 
         return $data;
+    }
+
+    public static function adRevenueReport(AdRevenueReport $report): array
+    {
+        return [
+            'id' => $report->public_id,
+            'platform' => $report->platform,
+            'report_date' => $report->report_date?->toDateString(),
+            'placement' => $report->placement,
+            'impressions' => (int) $report->impressions,
+            'provider_clicks' => (int) $report->provider_clicks,
+            'currency' => $report->currency,
+            'revenue_amount' => self::money($report->revenue_amount),
+            'exchange_rate_idr' => self::money($report->exchange_rate_idr),
+            'revenue_idr' => self::money($report->revenue_idr),
+            'notes' => $report->notes,
+            'source' => $report->source,
+            'status' => $report->status,
+            'fingerprint' => $report->fingerprint,
+            'created_at' => $report->created_at?->toIso8601String(),
+            'updated_at' => $report->updated_at?->toIso8601String(),
+        ];
+    }
+
+    public static function revenueReconciliation(RevenueReconciliation $reconciliation): array
+    {
+        return [
+            'id' => $reconciliation->public_id,
+            'reconciliation_date' => $reconciliation->reconciliation_date?->toDateString(),
+            'date' => $reconciliation->reconciliation_date?->toDateString(),
+            'status' => $reconciliation->status,
+            'candidate_count' => (int) $reconciliation->candidate_count,
+            'approved_count' => (int) $reconciliation->approved_count,
+            'rejected_count' => (int) $reconciliation->rejected_count,
+            'held_count' => (int) $reconciliation->held_count,
+            'reports_count' => (int) $reconciliation->reports_count,
+            'pool_revenue_idr' => self::money($reconciliation->pool_revenue_idr),
+            'average_revenue_per_click_idr' => self::money($reconciliation->average_revenue_per_click_idr),
+            'provider_revenue_per_click_idr' => self::money($reconciliation->average_revenue_per_click_idr),
+            'publisher_cap_idr' => self::money($reconciliation->publisher_cap_idr),
+            'credit_per_click_idr' => self::money($reconciliation->credit_per_click_idr),
+            'valid_threshold_idr' => self::money($reconciliation->valid_threshold_idr),
+            'reject_threshold_idr' => self::money($reconciliation->reject_threshold_idr),
+            'publisher_revenue_share_percent' => self::money($reconciliation->publisher_revenue_share_percent),
+            'include_landing' => (bool) $reconciliation->include_landing,
+            'manual_decision' => $reconciliation->manual_decision,
+            'processed_at' => $reconciliation->processed_at?->toIso8601String(),
+            'reversed_at' => $reconciliation->reversed_at?->toIso8601String(),
+            'created_at' => $reconciliation->created_at?->toIso8601String(),
+            'updated_at' => $reconciliation->updated_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Status kredensial provider tanpa pernah mengembalikan kuncinya.
+     * Status selalu api_not_connected sampai adapter resmi terverifikasi.
+     */
+    public static function providerCredential(string $platform, ?ProviderApiCredential $credential): array
+    {
+        $hasKey = $credential?->hasApiKey() ?? false;
+
+        return [
+            'id' => $credential?->public_id,
+            'platform' => $platform,
+            'status' => 'api_not_connected',
+            'api_status' => 'api_not_connected',
+            'has_api_key' => $hasKey,
+            'api_key_masked' => $hasKey ? '********' : null,
+            'last_checked_at' => $credential?->last_checked_at?->toIso8601String(),
+            'updated_at' => $credential?->updated_at?->toIso8601String(),
+        ];
     }
 
     public static function withdrawal(Withdrawal $withdrawal, bool $admin = false): array

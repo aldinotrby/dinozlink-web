@@ -43,8 +43,14 @@ export interface Earning {
   id: string
   amount: string
   currency: string
-  cpm_snapshot: string
-  status: 'estimated' | 'confirmed' | 'rejected' | 'reversed'
+  cpm_snapshot?: string
+  status:
+    | 'awaiting_reconciliation'
+    | 'estimated'
+    | 'confirmed'
+    | 'reconciliation_rejected'
+    | 'rejected'
+    | 'reversed'
   shortlink: { code: string; title: string | null } | null
   confirmed_at: string | null
   created_at: string | null
@@ -98,8 +104,13 @@ export interface DashboardData {
     estimated_earnings: string
     confirmed_earnings: string
     lifetime_earnings: string
-    publisher_cpm_idr: string
-    cpm_is_sample: boolean
+    publisher_cpm_idr?: string
+    cpm_is_sample?: boolean
+    /** Klik valid yang menunggu rekonsiliasi pendapatan provider (belum earning). */
+    candidate_clicks?: number
+    awaiting_reconciliation_amount?: string | number
+    awaiting_reconciliation_count?: number
+    reconciliation_rejected_clicks?: number
   }
   wallet: Wallet
   series: Array<{
@@ -107,6 +118,7 @@ export interface DashboardData {
     valid_clicks: number
     invalid_clicks: number
     billable_events: number
+    candidate_clicks?: number
   }>
   recent_links: Shortlink[]
 }
@@ -115,8 +127,18 @@ export interface WalletData {
   wallet: Wallet
   minimum_withdrawal_idr: string
   withdrawal_fee_idr: string
-  publisher_cpm_idr: string
-  cpm_is_sample: boolean
+  publisher_cpm_idr?: string
+  cpm_is_sample?: boolean
+  candidate_clicks?: number
+  awaiting_reconciliation_amount?: string | number
+  awaiting_reconciliation_count?: number
+  reconciliation_rejected_clicks?: number
+  summary?: {
+    candidate_clicks?: number
+    awaiting_reconciliation_amount?: string | number
+    awaiting_reconciliation_count?: number
+    reconciliation_rejected_clicks?: number
+  }
   earnings: Earning[]
   transactions: WalletTransaction[]
 }
@@ -249,6 +271,10 @@ export interface AdminOverview {
     estimated_earnings: string
     estimated_earnings_count: number
     confirmed_earnings: string
+    candidate_clicks?: number
+    awaiting_reconciliation_amount?: string | number
+    awaiting_reconciliation_count?: number
+    reconciliation_rejected_clicks?: number
     pending_withdrawals: number
     paid_withdrawals_amount: string
     open_abuse_reports: number
@@ -263,4 +289,72 @@ export interface SecurityConfig {
   require_admin_two_factor: boolean
   turnstile_enabled: boolean
   turnstile_site_key: string | null
+}
+
+/* ---------- Rekonsiliasi pendapatan provider ---------- */
+
+/** Nilai pengaturan bisa datang sebagai string, number, atau boolean. */
+export type ReconciliationSettings = Record<string, string | number | boolean | null | undefined>
+
+export interface ReconciliationPeriod {
+  date: string
+  candidate_count?: number | null
+  total_revenue_idr?: string | number | null
+  average_per_click_idr?: string | number | null
+  status?: string | null
+  credit_per_click_idr?: string | number | null
+  total_credited_idr?: string | number | null
+  report_count?: number | null
+  reconciliation_id?: string | number | null
+  id?: string | number | null
+}
+
+export interface ProviderRevenueReport {
+  id?: string | number
+  platform?: string | null
+  report_date?: string | null
+  date?: string | null
+  placement?: string | null
+  impressions?: number | string | null
+  provider_clicks?: number | string | null
+  currency?: string | null
+  revenue_amount?: string | number | null
+  exchange_rate_idr?: string | number | null
+  revenue_idr?: string | number | null
+  total_revenue_idr?: string | number | null
+  notes?: string | null
+  source?: string | null
+  created_at?: string | null
+}
+
+export interface ReconciliationRecord {
+  id: string | number
+  date?: string | null
+  report_date?: string | null
+  period_date?: string | null
+  status?: string | null
+  decision?: string | null
+  candidate_count?: number | null
+  total_revenue_idr?: string | number | null
+  average_per_click_idr?: string | number | null
+  credit_per_click_idr?: string | number | null
+  total_credited_idr?: string | number | null
+  processed_at?: string | null
+  reversed_at?: string | null
+  created_at?: string | null
+}
+
+export interface ProviderCredential {
+  platform: string
+  has_api_key?: boolean
+  status?: string | null
+}
+
+export interface ReconciliationData {
+  settings?: ReconciliationSettings
+  periods?: ReconciliationPeriod[]
+  reports?: ProviderRevenueReport[]
+  reconciliations?: ReconciliationRecord[]
+  credentials?: ProviderCredential[]
+  csv_columns?: string[]
 }

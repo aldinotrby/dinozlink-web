@@ -8,7 +8,7 @@ use App\Models\Setting;
 use App\Models\Shortlink;
 use App\Models\ShortlinkEvent;
 use App\Models\User;
-use App\Models\WalletTransaction;
+use App\Models\Wallet;
 use App\Models\Withdrawal;
 use App\Services\WalletService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -34,6 +34,9 @@ class DinozLinkMvpTest extends TestCase
         // Alur artikel bertahap tanpa waktu tunggu untuk test umum;
         // test countdown khusus mengatur ulang nilainya.
         $this->setSetting('article_min_seconds', '0');
+        $this->setSetting('article_1_seconds', '0');
+        $this->setSetting('article_2_seconds', '0');
+        $this->setSetting('article_3_seconds', '0');
         $this->setSetting('final_countdown_seconds', '0');
         $this->setSetting('publisher_cpm_idr', '10000');
         $this->setSetting('minimum_withdrawal_idr', '20000');
@@ -131,9 +134,11 @@ class DinozLinkMvpTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('alias');
     }
 
-    public function test_redirect_countdown_token_billable_event_and_earning(): void
+    public function test_redirect_countdown_token_candidate_click_and_awaiting_earning(): void
     {
-        $this->setSetting('article_min_seconds', '5');
+        $this->setSetting('article_1_seconds', '5');
+        $this->setSetting('article_2_seconds', '5');
+        $this->setSetting('article_3_seconds', '5');
         $this->setSetting('final_countdown_seconds', '5');
         $owner = User::factory()->create();
         $link = Shortlink::factory()->for($owner)->create([
@@ -170,7 +175,7 @@ class DinozLinkMvpTest extends TestCase
             ])->assertOk();
             $token = $this->extractToken($page->getContent());
         }
-        $page->assertSee('Langkah terakhir')->assertSee('Generate Link Tujuan');
+        $page->assertSee('Langkah terakhir')->assertSee('Klik untuk ke Link Tujuan')->assertDontSee('Generate');
 
         // Countdown final juga ditegakkan server sebelum ke tujuan.
         $asVisitor()->post('/promo123/tujuan', ['token' => $token])
@@ -180,25 +185,23 @@ class DinozLinkMvpTest extends TestCase
         $asVisitor()->post('/promo123/tujuan', ['token' => $token])
             ->assertRedirect('https://example.com/promo');
 
-        $this->assertDatabaseHas('shortlink_events', ['shortlink_id' => $link->id, 'status' => 'valid_click']);
-        $this->assertDatabaseHas('shortlink_events', ['shortlink_id' => $link->id, 'status' => 'billable_event']);
+        // Lolos anti-fraud hanya kandidat: belum valid/billable dan
+        // belum ada kredit wallet sebelum rekonsiliasi provider.
+        $this->assertDatabaseHas('shortlink_events', ['shortlink_id' => $link->id, 'status' => 'candidate_click']);
+        $this->assertSame(0, ShortlinkEvent::query()->whereIn('status', ['valid_click', 'billable_event'])->count());
         $this->assertDatabaseHas('earning_records', [
             'user_id' => $owner->id,
             'shortlink_id' => $link->id,
             'amount' => '10.000000',
-            'status' => 'estimated',
+            'estimated_amount' => '10.000000',
+            'status' => 'awaiting_reconciliation',
+            'reconciliation_date' => now((string) config('app.timezone'))->toDateString(),
         ]);
-        $this->assertDatabaseHas('wallets', [
-            'user_id' => $owner->id,
-            'pending_balance' => '10.000000',
-            'available_balance' => '0.000000',
-        ]);
-        $this->assertDatabaseHas('wallet_transactions', [
-            'user_id' => $owner->id,
-            'type' => 'earning_pending',
-            'pending_before' => '0.000000',
-            'pending_after' => '10.000000',
-        ]);
+        $this->assertDatabaseMissing('wallet_transactions', ['user_id' => $owner->id]);
+        $this->assertTrue(
+            Wallet::query()->where('user_id', $owner->id)
+                ->where('pending_balance', '>', 0)->doesntExist()
+        );
 
         // Reusing the same token is invalid and does not create another earning.
         $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
@@ -224,7 +227,7 @@ class DinozLinkMvpTest extends TestCase
         $this->completeRedirect($link, '198.51.100.20');
         $this->completeRedirect($link, '198.51.100.20');
 
-        $this->assertSame(1, ShortlinkEvent::query()->where('status', 'billable_event')->count());
+        $this->assertSame(1, ShortlinkEvent::query()->where('status', 'candidate_click')->count());
         $this->assertDatabaseHas('shortlink_events', [
             'shortlink_id' => $link->id,
             'status' => 'invalid_click',
@@ -262,6 +265,18 @@ class DinozLinkMvpTest extends TestCase
         ]);
 
         $this->completeRedirect($link, '192.0.2.50');
+        // Kandidat harus lolos rekonsiliasi dulu sebelum bisa dikonfirmasi:
+        // pool Rp100.000 untuk 1 kandidat, cap 70% jauh di atas estimasi.
+        $this->actingAs($admin)->postJson('/api/admin/reconciliation/reports', [
+            'platform' => 'manual-test',
+            'report_date' => now((string) config('app.timezone'))->toDateString(),
+            'placement' => 'flow_total',
+            'currency' => 'IDR',
+            'revenue_amount' => 100000,
+        ])->assertCreated();
+        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', [
+            'date' => now((string) config('app.timezone'))->toDateString(),
+        ])->assertOk()->assertJsonPath('data.status', 'approved');
         $this->actingAs($admin)->postJson('/api/admin/earnings/confirm', [
             'user_id' => $owner->public_id,
         ])->assertOk()->assertJsonPath('data.confirmed_count', 1);
@@ -449,6 +464,7 @@ class DinozLinkMvpTest extends TestCase
                     'stage' => (int) $matches[1],
                     'scroll_completed' => 1,
                 ])->assertOk();
+
                 continue;
             }
 
