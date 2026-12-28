@@ -3,18 +3,44 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Services\AdSlotService;
 use App\Services\SettingsService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Response;
 
 class PublicPageController extends Controller
 {
-    public function home(SettingsService $settings): View
+    public function home(SettingsService $settings, AdSlotService $adSlots): View
     {
         return view('public.home', [
             'frontendUrl' => rtrim((string) config('dinozlink.frontend_url'), '/'),
             'cpmSample' => $settings->decimal('publisher_cpm_idr'),
             'minimumWithdrawal' => $settings->decimal('minimum_withdrawal_idr'),
+            'adSlots' => $adSlots->activeSlots('landing'),
         ]);
+    }
+
+    /**
+     * Pratinjau slot iklan aktif satu placement untuk admin. Tanpa auth
+     * karena yang ditampilkan hanya iklan publik yang memang tampil ke
+     * pengunjung; halaman diberi noindex agar tidak terindeks mesin pencari.
+     */
+    public function previewAds(string $placement, AdSlotService $adSlots): Response
+    {
+        $labels = [
+            'landing' => 'Landing page',
+            'article_1' => 'Artikel tahap 1',
+            'article_2' => 'Artikel tahap 2',
+            'article_3' => 'Artikel tahap 3',
+            'final' => 'Halaman final',
+        ];
+
+        return response()->view('redirect.preview-ads', [
+            'placement' => $placement,
+            'placementLabel' => $labels[$placement] ?? $placement,
+            'adSlots' => $adSlots->activeSlots($placement),
+            'frontendUrl' => rtrim((string) config('dinozlink.frontend_url'), '/'),
+        ])->header('X-Robots-Tag', 'noindex, nofollow');
     }
 
     public function legal(string $page): View

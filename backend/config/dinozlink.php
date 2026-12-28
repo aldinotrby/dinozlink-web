@@ -26,7 +26,7 @@ return [
         'terms', 'privacy', 'cookie', 'abuse', 'report', 'report-abuse', 'contact',
         'about', 'faq', 'assets', 'storage', 'health', 'up', 'sanctum', 'legal',
         'links', 'wallet', 'withdrawals', 'settings', 'robots.txt', 'sitemap.xml',
-        'favicon.ico', 'favicon.svg',
+        'favicon.ico', 'favicon.svg', 'artikel', 'langkah', 'final', 'preview-iklan',
     ],
     'defaults' => [
         // Sample only. This is not a promised/final publisher rate.
@@ -37,5 +37,11 @@ return [
         'duplicate_window_hours' => '24',
         'ad_slot_mode' => 'null',
         'ad_slot_label' => 'Ruang iklan pengujian',
+        'article_stages_count' => '3',
+        'article_min_seconds' => '5',
+        'final_countdown_seconds' => '5',
+        'scroll_required' => '1',
+        'landing_ads_enabled' => '1',
+        'final_ads_enabled' => '1',
     ],
 ];

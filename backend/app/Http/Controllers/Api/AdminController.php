@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AbuseReport;
+use App\Models\AdSlot;
+use App\Models\Article;
 use App\Models\AuditLog;
 use App\Models\EarningRecord;
 use App\Models\Shortlink;
@@ -17,6 +19,7 @@ use App\Services\WalletService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -26,6 +29,12 @@ class AdminController extends Controller
     {
         $counts = ShortlinkEvent::query()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
 
+        $adPlacements = collect(AdSlot::PLACEMENTS)->map(fn (string $placement): array => [
+            'placement' => $placement,
+            'active_slots' => AdSlot::query()->where('placement', $placement)->where('is_active', true)->count(),
+            'total_slots' => AdSlot::query()->where('placement', $placement)->count(),
+        ])->values()->all();
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -33,6 +42,11 @@ class AdminController extends Controller
                     'total_users' => User::query()->count(),
                     'active_users' => User::query()->where('status', 'active')->count(),
                     'suspended_users' => User::query()->where('status', 'suspended')->count(),
+                    'total_members' => User::query()->where('role', 'user')->count(),
+                    'active_members' => User::query()->where('role', 'user')->where('status', 'active')->count(),
+                    'suspended_members' => User::query()->where('role', 'user')->where('status', 'suspended')->count(),
+                    'ad_placements' => $adPlacements,
+                    'articles_published' => Article::query()->where('is_published', true)->count(),
                     'total_links' => Shortlink::query()->count(),
                     'raw_visits' => (int) ($counts['raw_visit'] ?? 0),
                     'valid_clicks' => (int) ($counts['valid_click'] ?? 0),
@@ -52,9 +66,15 @@ class AdminController extends Controller
 
     public function users(Request $request): JsonResponse
     {
-        $query = User::query()->latest();
+        $query = User::query()->with('wallet')->withCount('shortlinks')->latest();
         if ($search = trim((string) $request->query('search', ''))) {
             $query->where(fn ($q) => $q->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%'));
+        }
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+        if ($role = $request->query('role')) {
+            $query->where('role', $role);
         }
         $users = $query->paginate(20);
 
@@ -89,9 +109,126 @@ class AdminController extends Controller
         return response()->json(['success' => true, 'data' => Presenter::user($user), 'message' => 'Status pengguna diperbarui.']);
     }
 
+    public function userDetail(string $publicId): JsonResponse
+    {
+        $user = User::query()->with('wallet')->withCount('shortlinks')
+            ->where('public_id', $publicId)->firstOrFail();
+
+        $eventCounts = ShortlinkEvent::query()->where('user_id', $user->id)
+            ->selectRaw('status, COUNT(*) as total')->groupBy('status')
+            ->pluck('total', 'status');
+
+        $links = Shortlink::query()->where('user_id', $user->id)->latest()->limit(20)->get();
+        $earnings = EarningRecord::query()->with('shortlink')->where('user_id', $user->id)
+            ->latest()->limit(20)->get();
+        $withdrawals = Withdrawal::query()->where('user_id', $user->id)->latest()->limit(20)->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'user' => Presenter::user($user),
+                'wallet' => $user->wallet ? Presenter::wallet($user->wallet) : null,
+                'stats' => [
+                    'links_count' => (int) $user->shortlinks_count,
+                    'raw_visits' => (int) ($eventCounts['raw_visit'] ?? 0),
+                    'valid_clicks' => (int) ($eventCounts['valid_click'] ?? 0),
+                    'invalid_clicks' => (int) ($eventCounts['invalid_click'] ?? 0),
+                    'billable_events' => (int) ($eventCounts['billable_event'] ?? 0),
+                    'estimated_earnings' => Presenter::money(
+                        EarningRecord::query()->where('user_id', $user->id)->where('status', 'estimated')->sum('amount')
+                    ),
+                    'confirmed_earnings' => Presenter::money(
+                        EarningRecord::query()->where('user_id', $user->id)->where('status', 'confirmed')->sum('amount')
+                    ),
+                ],
+                'links' => $links->map(fn (Shortlink $link) => Presenter::shortlink($link))->values(),
+                'earnings' => $earnings->map(fn (EarningRecord $earning) => Presenter::earning($earning))->values(),
+                'withdrawals' => $withdrawals->map(fn (Withdrawal $w) => Presenter::withdrawal($w, true))->values(),
+            ],
+        ]);
+    }
+
+    public function verifyUserEmail(Request $request, string $publicId): JsonResponse
+    {
+        $user = User::query()->with('wallet')->withCount('shortlinks')
+            ->where('public_id', $publicId)->firstOrFail();
+        $old = ['email_verified_at' => $user->email_verified_at?->toIso8601String()];
+        if (! $user->hasVerifiedEmail()) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
+        $this->audit($request, 'user.email_verified_by_admin', $user, $old, [
+            'email_verified_at' => $user->fresh()->email_verified_at?->toIso8601String(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => Presenter::user($user->fresh(['wallet'])->loadCount('shortlinks')),
+            'message' => 'Email pengguna ditandai terverifikasi.',
+        ]);
+    }
+
+    public function sendUserPasswordReset(Request $request, string $publicId): JsonResponse
+    {
+        $user = User::query()->where('public_id', $publicId)->firstOrFail();
+        // Token hanya dikirim lewat email via broker; tidak pernah
+        // dikembalikan ke respons atau audit log.
+        $status = Password::sendResetLink(['email' => $user->email]);
+        $this->audit($request, 'user.password_reset_sent_by_admin', $user, null, [
+            'email' => $user->email,
+            'broker_status' => $status,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => null,
+            'message' => 'Tautan reset kata sandi telah dikirim ke email pengguna.',
+        ]);
+    }
+
+    public function earnings(Request $request): JsonResponse
+    {
+        $query = EarningRecord::query()->with(['user', 'shortlink'])->latest();
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->whereHas('user', fn ($q) => $q->where('name', 'like', '%'.$search.'%')
+                ->orWhere('email', 'like', '%'.$search.'%'));
+        }
+        $earnings = $query->paginate(20);
+
+        return response()->json([
+            'success' => true,
+            'data' => collect($earnings->items())->map(fn (EarningRecord $e) => Presenter::earning($e))->values(),
+            'meta' => ['current_page' => $earnings->currentPage(), 'last_page' => $earnings->lastPage(), 'total' => $earnings->total()],
+        ]);
+    }
+
+    public function auditLogs(Request $request): JsonResponse
+    {
+        $query = AuditLog::query()->with('actor')->latest('id');
+        if ($action = trim((string) $request->query('action', ''))) {
+            $query->where('action', 'like', '%'.$action.'%');
+        }
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->where(fn ($q) => $q->where('action', 'like', '%'.$search.'%')
+                ->orWhere('target_type', 'like', '%'.$search.'%'));
+        }
+        $logs = $query->paginate(20);
+
+        return response()->json([
+            'success' => true,
+            'data' => collect($logs->items())->map(fn (AuditLog $log) => Presenter::auditLog($log))->values(),
+            'meta' => ['current_page' => $logs->currentPage(), 'last_page' => $logs->lastPage(), 'total' => $logs->total()],
+        ]);
+    }
+
     public function links(Request $request): JsonResponse
     {
         $query = Shortlink::query()->with('user')->latest();
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
         if ($search = trim((string) $request->query('search', ''))) {
             $query->where(fn ($q) => $q->where('code', 'like', '%'.$search.'%')
                 ->orWhere('destination_url', 'like', '%'.$search.'%')
@@ -240,7 +377,19 @@ class AdminController extends Controller
             'duplicate_window_hours' => ['sometimes', 'integer', 'min:1', 'max:720'],
             'ad_slot_mode' => ['sometimes', Rule::in(['null', 'manual'])],
             'ad_slot_label' => ['sometimes', 'string', 'max:100'],
+            'article_stages_count' => ['sometimes', 'integer', 'min:1', 'max:3'],
+            'article_min_seconds' => ['sometimes', 'integer', 'min:0', 'max:60'],
+            'final_countdown_seconds' => ['sometimes', 'integer', 'min:0', 'max:60'],
+            'scroll_required' => ['sometimes', 'boolean'],
+            'landing_ads_enabled' => ['sometimes', 'boolean'],
+            'final_ads_enabled' => ['sometimes', 'boolean'],
         ]);
+
+        foreach (['scroll_required', 'landing_ads_enabled', 'final_ads_enabled'] as $booleanKey) {
+            if (array_key_exists($booleanKey, $data)) {
+                $data[$booleanKey] = filter_var($data[$booleanKey], FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
+            }
+        }
 
         $old = $settings->all();
         $updated = $settings->setMany($data, $request->user()->id);
