@@ -10,7 +10,26 @@ Route::get('/legal/{page}', [PublicPageController::class, 'legal'])
     ->name('legal');
 Route::get('/report-abuse', [PublicPageController::class, 'reportAbuse'])->name('report-abuse');
 
-Route::post('/{code}/continue', [RedirectController::class, 'continue'])
+// Pratinjau slot iklan per placement (harus sebelum catch-all {code}).
+Route::get('/preview-iklan/{placement}', [PublicPageController::class, 'previewAds'])
+    ->whereIn('placement', ['landing', 'article_1', 'article_2', 'article_3', 'final'])
+    ->name('ad-preview');
+
+// Alur artikel bertahap: semua transisi POST bertoken berurutan, tidak
+// ada URL GET tahap/final yang bisa ditebak untuk melompat.
+Route::post('/{code}/lanjut', [RedirectController::class, 'advance'])
+    ->where('code', '[A-Za-z0-9][A-Za-z0-9_-]{2,63}')
+    ->middleware('throttle:60,1')
+    ->name('shortlink.advance');
+
+Route::post('/{code}/tujuan', [RedirectController::class, 'destination'])
+    ->where('code', '[A-Za-z0-9][A-Za-z0-9_-]{2,63}')
+    ->middleware('throttle:60,1')
+    ->name('shortlink.destination');
+
+// Alias kompatibilitas alur lama: /continue kini berarti "lanjut satu
+// tahap" (sama seperti /lanjut), bukan langsung ke tujuan.
+Route::post('/{code}/continue', [RedirectController::class, 'advance'])
     ->where('code', '[A-Za-z0-9][A-Za-z0-9_-]{2,63}')
     ->middleware('throttle:60,1')
     ->name('shortlink.continue');

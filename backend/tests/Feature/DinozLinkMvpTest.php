@@ -31,6 +31,10 @@ class DinozLinkMvpTest extends TestCase
         ]);
         $this->withHeaders(['Referer' => 'http://localhost:5173/login']);
         $this->setSetting('countdown_seconds', '0');
+        // Alur artikel bertahap tanpa waktu tunggu untuk test umum;
+        // test countdown khusus mengatur ulang nilainya.
+        $this->setSetting('article_min_seconds', '0');
+        $this->setSetting('final_countdown_seconds', '0');
         $this->setSetting('publisher_cpm_idr', '10000');
         $this->setSetting('minimum_withdrawal_idr', '20000');
         $this->setSetting('withdrawal_fee_idr', '0');
@@ -129,18 +133,19 @@ class DinozLinkMvpTest extends TestCase
 
     public function test_redirect_countdown_token_billable_event_and_earning(): void
     {
-        $this->setSetting('countdown_seconds', '5');
+        $this->setSetting('article_min_seconds', '5');
+        $this->setSetting('final_countdown_seconds', '5');
         $owner = User::factory()->create();
         $link = Shortlink::factory()->for($owner)->create([
             'code' => 'promo123',
             'destination_url' => 'https://example.com/promo',
         ]);
+        $asVisitor = fn () => $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
+            ->withHeaders(['User-Agent' => 'Mozilla/5.0 Chrome/120.0']);
 
-        $page = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
-            ->withHeaders(['User-Agent' => 'Mozilla/5.0 Chrome/120.0'])
-            ->get('/promo123')
+        $page = $asVisitor()->get('/promo123')
             ->assertOk()
-            ->assertSee('Ruang iklan pengujian');
+            ->assertSee('Langkah 1 dari 4');
 
         $token = $this->extractToken($page->getContent());
         $this->assertDatabaseHas('shortlink_events', [
@@ -148,18 +153,31 @@ class DinozLinkMvpTest extends TestCase
             'status' => 'raw_visit',
         ]);
 
-        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
-            ->withHeaders(['User-Agent' => 'Mozilla/5.0 Chrome/120.0'])
-            ->from('/promo123')
-            ->post('/promo123/continue', ['token' => $token])
-            ->assertRedirect('/promo123')
-            ->assertSessionHasErrors('countdown');
+        // Terlalu cepat: server menolak dan merender ulang tahap yang sama.
+        $asVisitor()->post('/promo123/lanjut', [
+            'token' => $token,
+            'stage' => 1,
+            'scroll_completed' => 1,
+        ])->assertStatus(422)->assertSee('Tunggu');
+
+        // Lewati waktu tunggu tiap tahap, jalan sampai halaman final.
+        for ($stage = 1; $stage <= 3; $stage++) {
+            MonetizationSession::query()->update(['min_wait_until' => now()->subSecond()]);
+            $page = $asVisitor()->post('/promo123/lanjut', [
+                'token' => $token,
+                'stage' => $stage,
+                'scroll_completed' => 1,
+            ])->assertOk();
+            $token = $this->extractToken($page->getContent());
+        }
+        $page->assertSee('Langkah terakhir')->assertSee('Generate Link Tujuan');
+
+        // Countdown final juga ditegakkan server sebelum ke tujuan.
+        $asVisitor()->post('/promo123/tujuan', ['token' => $token])
+            ->assertStatus(422)->assertSee('Tunggu');
 
         MonetizationSession::query()->update(['min_wait_until' => now()->subSecond()]);
-
-        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
-            ->withHeaders(['User-Agent' => 'Mozilla/5.0 Chrome/120.0'])
-            ->post('/promo123/continue', ['token' => $token])
+        $asVisitor()->post('/promo123/tujuan', ['token' => $token])
             ->assertRedirect('https://example.com/promo');
 
         $this->assertDatabaseHas('shortlink_events', ['shortlink_id' => $link->id, 'status' => 'valid_click']);
@@ -185,7 +203,7 @@ class DinozLinkMvpTest extends TestCase
         // Reusing the same token is invalid and does not create another earning.
         $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
             ->withHeaders(['User-Agent' => 'Mozilla/5.0 Chrome/120.0'])
-            ->post('/promo123/continue', ['token' => $token])
+            ->post('/promo123/tujuan', ['token' => $token])
             ->assertStatus(410);
         $this->assertSame(1, EarningRecord::query()->count());
         $this->assertDatabaseHas('shortlink_events', [
@@ -415,16 +433,32 @@ class DinozLinkMvpTest extends TestCase
 
     private function completeRedirect(Shortlink $link, string $ip): void
     {
-        $page = $this->withServerVariables(['REMOTE_ADDR' => $ip])
-            ->withHeaders(['User-Agent' => 'Mozilla/5.0 Chrome/120.0'])
-            ->get('/'.$link->code)
-            ->assertOk();
-        $token = $this->extractToken($page->getContent());
+        $asVisitor = fn () => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->withHeaders(['User-Agent' => 'Mozilla/5.0 Chrome/120.0']);
 
-        $this->withServerVariables(['REMOTE_ADDR' => $ip])
-            ->withHeaders(['User-Agent' => 'Mozilla/5.0 Chrome/120.0'])
-            ->post('/'.$link->code.'/continue', ['token' => $token])
-            ->assertRedirect($link->destination_url);
+        $page = $asVisitor()->get('/'.$link->code)->assertOk();
+
+        // Jalan melewati semua tahap artikel sampai halaman final, lalu
+        // kirim token final ke tujuan.
+        for ($step = 0; $step < 6; $step++) {
+            $html = $page->getContent();
+            $token = $this->extractToken($html);
+            if (preg_match('/name="stage" value="(\d+)"/', $html, $matches)) {
+                $page = $asVisitor()->post('/'.$link->code.'/lanjut', [
+                    'token' => $token,
+                    'stage' => (int) $matches[1],
+                    'scroll_completed' => 1,
+                ])->assertOk();
+                continue;
+            }
+
+            $asVisitor()->post('/'.$link->code.'/tujuan', ['token' => $token])
+                ->assertRedirect($link->destination_url);
+
+            return;
+        }
+
+        $this->fail('Alur artikel tidak mencapai halaman final.');
     }
 
     private function extractToken(string $html): string

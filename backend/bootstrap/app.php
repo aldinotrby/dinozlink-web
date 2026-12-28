@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureAdminTwoFactorWhenRequired;
 use App\Http\Middleware\EnsureEmailVerifiedWhenRequired;
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureMember;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
         $middleware->alias([
             'admin' => EnsureAdmin::class,
+            'member' => EnsureMember::class,
             'active.user' => EnsureActiveUser::class,
             'verified.when-required' => EnsureEmailVerifiedWhenRequired::class,
             'admin.two-factor' => EnsureAdminTwoFactorWhenRequired::class,
