@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AbuseReportController;
 use App\Http\Controllers\Api\AdminAdSlotController;
 use App\Http\Controllers\Api\AdminArticleController;
 use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\AdminReconciliationController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ShortlinkController;
@@ -36,47 +37,53 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::delete('/auth/two-factor', [AuthController::class, 'disableTwoFactor'])->middleware('throttle:10,1');
 
         Route::middleware(['verified.when-required'])->group(function (): void {
-        // Fitur member: admin adalah akun kontrol platform, bukan publisher.
-        Route::middleware(['member'])->group(function (): void {
-            Route::get('/dashboard', DashboardController::class);
+            // Fitur member: admin adalah akun kontrol platform, bukan publisher.
+            Route::middleware(['member'])->group(function (): void {
+                Route::get('/dashboard', DashboardController::class);
 
-            Route::get('/shortlinks', [ShortlinkController::class, 'index']);
-            Route::post('/shortlinks', [ShortlinkController::class, 'store']);
-            Route::get('/shortlinks/{publicId}', [ShortlinkController::class, 'show']);
-            Route::patch('/shortlinks/{publicId}', [ShortlinkController::class, 'update']);
-            Route::delete('/shortlinks/{publicId}', [ShortlinkController::class, 'destroy']);
+                Route::get('/shortlinks', [ShortlinkController::class, 'index']);
+                Route::post('/shortlinks', [ShortlinkController::class, 'store']);
+                Route::get('/shortlinks/{publicId}', [ShortlinkController::class, 'show']);
+                Route::patch('/shortlinks/{publicId}', [ShortlinkController::class, 'update']);
+                Route::delete('/shortlinks/{publicId}', [ShortlinkController::class, 'destroy']);
 
-            Route::get('/wallet', WalletController::class);
-            Route::get('/withdrawals', [WithdrawalController::class, 'index']);
-            Route::post('/withdrawals', [WithdrawalController::class, 'store']);
-            Route::post('/withdrawals/{publicId}/cancel', [WithdrawalController::class, 'cancel']);
-        });
+                Route::get('/wallet', WalletController::class);
+                Route::get('/withdrawals', [WithdrawalController::class, 'index']);
+                Route::post('/withdrawals', [WithdrawalController::class, 'store']);
+                Route::post('/withdrawals/{publicId}/cancel', [WithdrawalController::class, 'cancel']);
+            });
 
-        Route::middleware(['admin', 'admin.two-factor'])->prefix('admin')->group(function (): void {
-            Route::get('/overview', [AdminController::class, 'overview']);
-            Route::get('/users', [AdminController::class, 'users']);
-            Route::get('/users/{publicId}', [AdminController::class, 'userDetail']);
-            Route::patch('/users/{publicId}/status', [AdminController::class, 'updateUserStatus']);
-            Route::post('/users/{publicId}/verify-email', [AdminController::class, 'verifyUserEmail']);
-            Route::post('/users/{publicId}/send-password-reset', [AdminController::class, 'sendUserPasswordReset']);
-            Route::get('/earnings', [AdminController::class, 'earnings']);
-            Route::get('/audit-logs', [AdminController::class, 'auditLogs']);
-            Route::get('/ad-slots', [AdminAdSlotController::class, 'index']);
-            Route::post('/ad-slots', [AdminAdSlotController::class, 'store']);
-            Route::patch('/ad-slots/{publicId}', [AdminAdSlotController::class, 'update']);
-            Route::delete('/ad-slots/{publicId}', [AdminAdSlotController::class, 'destroy']);
-            Route::get('/articles', [AdminArticleController::class, 'index']);
-            Route::patch('/articles/{publicId}', [AdminArticleController::class, 'update']);
-            Route::get('/shortlinks', [AdminController::class, 'links']);
-            Route::patch('/shortlinks/{publicId}/status', [AdminController::class, 'updateLinkStatus']);
-            Route::get('/withdrawals', [AdminController::class, 'withdrawals']);
-            Route::patch('/withdrawals/{publicId}', [AdminController::class, 'updateWithdrawal']);
-            Route::post('/earnings/confirm', [AdminController::class, 'confirmEarnings']);
-            Route::get('/settings', [AdminController::class, 'settings']);
-            Route::patch('/settings', [AdminController::class, 'updateSettings']);
-            Route::get('/abuse-reports', [AdminController::class, 'abuseReports']);
-            Route::patch('/abuse-reports/{publicId}', [AdminController::class, 'updateAbuseReport']);
-        });
+            Route::middleware(['admin', 'admin.two-factor'])->prefix('admin')->group(function (): void {
+                Route::get('/overview', [AdminController::class, 'overview']);
+                Route::get('/users', [AdminController::class, 'users']);
+                Route::get('/users/{publicId}', [AdminController::class, 'userDetail']);
+                Route::patch('/users/{publicId}/status', [AdminController::class, 'updateUserStatus']);
+                Route::post('/users/{publicId}/verify-email', [AdminController::class, 'verifyUserEmail']);
+                Route::post('/users/{publicId}/send-password-reset', [AdminController::class, 'sendUserPasswordReset']);
+                Route::get('/earnings', [AdminController::class, 'earnings']);
+                Route::get('/audit-logs', [AdminController::class, 'auditLogs']);
+                Route::get('/ad-slots', [AdminAdSlotController::class, 'index']);
+                Route::post('/ad-slots', [AdminAdSlotController::class, 'store']);
+                Route::patch('/ad-slots/{publicId}', [AdminAdSlotController::class, 'update']);
+                Route::delete('/ad-slots/{publicId}', [AdminAdSlotController::class, 'destroy']);
+                Route::get('/articles', [AdminArticleController::class, 'index']);
+                Route::patch('/articles/{publicId}', [AdminArticleController::class, 'update']);
+                Route::get('/shortlinks', [AdminController::class, 'links']);
+                Route::patch('/shortlinks/{publicId}/status', [AdminController::class, 'updateLinkStatus']);
+                Route::get('/withdrawals', [AdminController::class, 'withdrawals']);
+                Route::patch('/withdrawals/{publicId}', [AdminController::class, 'updateWithdrawal']);
+                Route::post('/earnings/confirm', [AdminController::class, 'confirmEarnings']);
+                Route::get('/reconciliation', [AdminReconciliationController::class, 'index']);
+                Route::post('/reconciliation/reports', [AdminReconciliationController::class, 'storeReport']);
+                Route::post('/reconciliation/reports/import', [AdminReconciliationController::class, 'importReports']);
+                Route::post('/reconciliation/process', [AdminReconciliationController::class, 'process']);
+                Route::post('/reconciliation/{publicId}/reverse', [AdminReconciliationController::class, 'reverse']);
+                Route::patch('/reconciliation/credentials', [AdminReconciliationController::class, 'updateCredentials']);
+                Route::get('/settings', [AdminController::class, 'settings']);
+                Route::patch('/settings', [AdminController::class, 'updateSettings']);
+                Route::get('/abuse-reports', [AdminController::class, 'abuseReports']);
+                Route::patch('/abuse-reports/{publicId}', [AdminController::class, 'updateAbuseReport']);
+            });
         });
     });
 });

@@ -41,7 +41,7 @@
         </div>
 
         <h1>Tautan Anda hampir siap.</h1>
-        <p class="lead">Terima kasih sudah membaca artikel DinozLink. Tunggu hitung mundur selesai, tekan <strong>Generate Link Tujuan</strong>, lalu klik tombol menuju tautan tujuan Anda. Setiap langkah divalidasi oleh server.</p>
+        <p class="lead">Terima kasih sudah membaca artikel DinozLink. Tunggu hitung mundur {{ $finalSeconds ?? 5 }} detik selesai, lalu klik tombol menuju tautan tujuan Anda. Setiap langkah divalidasi oleh server.</p>
 
         <div class="destination">
             <small>Anda akan diarahkan ke</small>
@@ -54,15 +54,12 @@
             <p class="flow-error" role="alert">{{ $error }}</p>
         @endif
 
-        <div id="generate-area" @if ($showDestination) hidden @endif>
+        <div id="final-timer" aria-live="polite">
             <div class="final-count" id="final-countdown">{{ $remainingSeconds }}</div>
-            <p class="final-count-label" id="final-countdown-label">{{ $remainingSeconds > 0 ? 'detik tersisa' : 'Siap dibuat' }}</p>
-            <button class="btn final-button" id="generate-button" type="button" @disabled($remainingSeconds > 0)>
-                Generate Link Tujuan
-            </button>
+            <p class="final-count-label" id="final-countdown-label">{{ $remainingSeconds > 0 ? 'detik tersisa dari '.($finalSeconds ?? 5).' detik' : 'Siap menuju tautan tujuan' }}</p>
         </div>
 
-        <form method="POST" action="{{ route('shortlink.destination', $link->code) }}" id="destination-form" @if (!$showDestination) hidden @endif>
+        <form method="POST" action="{{ route('shortlink.destination', $link->code) }}" id="destination-form">
             @csrf
             <input type="hidden" name="token" value="{{ $token }}">
             <button class="btn final-button" id="destination-button" type="submit" @disabled($remainingSeconds > 0)>
@@ -88,29 +85,21 @@
 <script>
 (function () {
     var minWaitAt = {{ $minWaitTimestamp }} * 1000;
+    var totalSeconds = {{ $finalSeconds ?? 5 }};
     var count = document.getElementById('final-countdown');
     var label = document.getElementById('final-countdown-label');
-    var generateArea = document.getElementById('generate-area');
-    var generateButton = document.getElementById('generate-button');
-    var destinationForm = document.getElementById('destination-form');
     var destinationButton = document.getElementById('destination-button');
-    if (!generateButton || !destinationForm || !destinationButton) return;
+    if (!destinationButton) return;
 
     function tick() {
         var remaining = Math.max(0, Math.ceil((minWaitAt - Date.now()) / 1000));
         if (count) count.textContent = remaining;
-        if (label) label.textContent = remaining > 0 ? 'detik tersisa' : 'Siap dibuat';
-        generateButton.disabled = remaining > 0;
+        if (label) label.textContent = remaining > 0
+            ? 'detik tersisa dari ' + totalSeconds + ' detik'
+            : 'Siap menuju tautan tujuan';
         destinationButton.disabled = remaining > 0;
         if (remaining > 0) window.setTimeout(tick, 250);
     }
-
-    generateButton.addEventListener('click', function () {
-        if (generateButton.disabled) return;
-        if (generateArea) generateArea.hidden = true;
-        destinationForm.hidden = false;
-        destinationButton.focus();
-    });
 
     tick();
 })();

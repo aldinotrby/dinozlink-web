@@ -10,6 +10,7 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  Hourglass,
   Link2,
   MousePointerClick,
   Pencil,
@@ -79,14 +80,18 @@ export function DashboardPage({ user }: { user: User }) {
   if (loading) return <Loading label="Memuat dashboard..." />
   if (error || !data) return <ErrorBox message={error || 'Dashboard tidak tersedia.'} />
 
-  const maxBillable = Math.max(1, ...data.series.map((item) => item.billable_events))
+  const candidateClicks = data.summary.candidate_clicks ?? data.summary.billable_events
+  const awaitingCount = data.summary.awaiting_reconciliation_count ?? candidateClicks
+  const awaitingAmount = data.summary.awaiting_reconciliation_amount
+  const rejectedClicks = data.summary.reconciliation_rejected_clicks ?? 0
+  const maxCandidate = Math.max(1, ...data.series.map((item) => item.candidate_clicks ?? item.billable_events))
 
   return (
     <>
       <PageHeader
         eyebrow={`Halo, ${user.name}`}
         title="Dashboard publisher"
-        description="Pantau kunjungan, earning estimasi, dan saldo yang siap ditarik. CPM MVP masih contoh sampai jaringan iklan final terhubung."
+        description="Pantau klik kandidat, earning yang menunggu rekonsiliasi pendapatan provider, saldo pending, dan saldo yang siap ditarik."
         action={
           <Link className={primaryButtonClass} to="/links">
             <Plus className="h-4 w-4" /> Buat shortlink
@@ -96,17 +101,28 @@ export function DashboardPage({ user }: { user: User }) {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Saldo tersedia" value={formatIdr(data.wallet.available_balance)} hint="Sudah terkonfirmasi dan dapat diajukan untuk withdrawal." icon={<WalletCards className="h-5 w-5" />} />
-        <StatCard label="Saldo pending" value={formatIdr(data.wallet.pending_balance)} hint="Earning estimasi yang menunggu konfirmasi/rekonsiliasi." icon={<BadgeDollarSign className="h-5 w-5" />} />
-        <StatCard label="Billable event" value={formatNumber(data.summary.billable_events)} hint={`${formatNumber(data.summary.today_billable_events)} billable hari ini.`} icon={<MousePointerClick className="h-5 w-5" />} />
-        <StatCard label="Klik tidak valid" value={formatNumber(data.summary.invalid_clicks)} hint="Bot, duplikat, self-click, atau token bermasalah." icon={<ShieldAlert className="h-5 w-5" />} />
+        <StatCard label="Saldo pending" value={formatIdr(data.wallet.pending_balance)} hint="Sudah lolos rekonsiliasi pendapatan provider, menunggu konfirmasi admin ke saldo tersedia." icon={<BadgeDollarSign className="h-5 w-5" />} />
+        <StatCard label="Menunggu rekonsiliasi" value={awaitingAmount !== undefined ? formatIdr(Number(awaitingAmount)) : `${formatNumber(awaitingCount)} klik`} hint={`${formatNumber(awaitingCount)} klik kandidat. Nominalnya ditentukan setelah laporan pendapatan provider direkonsiliasi, biasanya H+1 — belum masuk saldo.`} icon={<Hourglass className="h-5 w-5" />} />
+        <StatCard label="Klik kandidat" value={formatNumber(candidateClicks)} hint={`${formatNumber(data.summary.today_billable_events)} kandidat hari ini. Kandidat belum earning sampai rekonsiliasi lolos.`} icon={<MousePointerClick className="h-5 w-5" />} />
       </div>
+
+      <Card className="mt-5 border-cyan-200 bg-cyan-50 dark:border-cyan-400/20 dark:bg-cyan-400/10">
+        <h2 className="font-black text-slate-950 dark:text-white">Bagaimana earning dihitung?</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-slate-200">
+          Klik valid menjadi <strong>klik kandidat</strong>, bukan earning langsung. Jaringan iklan hanya melaporkan
+          pendapatan agregat harian, biasanya tersedia <strong>H+1</strong>. Setelah pendapatan itu direkonsiliasi dan
+          lolos ambang, bagian Anda masuk <strong>saldo pending</strong>, lalu berpindah ke{' '}
+          <strong>saldo tersedia</strong> setelah konfirmasi admin. Bila rata-rata pendapatan hari itu di bawah ambang,
+          klik kandidat dapat ditolak rekonsiliasi dan tidak menghasilkan earning.
+        </p>
+      </Card>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
         <Card>
           <div className="mb-6 flex items-center justify-between gap-4">
             <div>
-              <h2 className="text-lg font-black text-slate-950 dark:text-white">Billable event 14 hari</h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400">Hanya kunjungan yang lolos validasi server.</p>
+              <h2 className="text-lg font-black text-slate-950 dark:text-white">Klik kandidat 14 hari</h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400">Kunjungan yang lolos validasi server; earning-nya menunggu rekonsiliasi H+1.</p>
             </div>
             <BarChart3 className="h-6 w-6 text-cyan-600 dark:text-cyan-300" />
           </div>
@@ -116,8 +132,8 @@ export function DashboardPage({ user }: { user: User }) {
                 <div className="flex h-36 w-full items-end rounded-t-xl bg-slate-100 dark:bg-white/5">
                   <div
                     className="w-full rounded-t-xl bg-cyan-500 transition-all"
-                    style={{ height: `${Math.max(4, (item.billable_events / maxBillable) * 100)}%` }}
-                    title={`${item.date}: ${item.billable_events} billable`}
+                    style={{ height: `${Math.max(4, ((item.candidate_clicks ?? item.billable_events) / maxCandidate) * 100)}%` }}
+                    title={`${item.date}: ${item.candidate_clicks ?? item.billable_events} klik kandidat`}
                   />
                 </div>
                 <span className="hidden text-[10px] font-bold text-slate-400 sm:block">
@@ -131,12 +147,16 @@ export function DashboardPage({ user }: { user: User }) {
         <Card>
           <h2 className="text-lg font-black text-slate-950 dark:text-white">Ringkasan earning</h2>
           <dl className="mt-5 space-y-4 text-sm">
-            <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Estimasi pending</dt><dd className="font-black">{formatIdr(data.summary.estimated_earnings)}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Menunggu rekonsiliasi</dt><dd className="font-black">{awaitingAmount !== undefined ? formatIdr(Number(awaitingAmount)) : `${formatNumber(awaitingCount)} klik`}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Pending (sudah direkonsiliasi)</dt><dd className="font-black">{formatIdr(data.summary.estimated_earnings)}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Terkonfirmasi</dt><dd className="font-black">{formatIdr(data.summary.confirmed_earnings)}</dd></div>
+            {rejectedClicks > 0 && (
+              <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Ditolak rekonsiliasi</dt><dd className="font-black">{formatNumber(rejectedClicks)} klik</dd></div>
+            )}
             <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Total lifetime</dt><dd className="font-black">{formatIdr(data.summary.lifetime_earnings)}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">CPM contoh</dt><dd className="font-black">{formatIdr(data.summary.publisher_cpm_idr)}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Raw visit</dt><dd className="font-black">{formatNumber(data.summary.raw_visits)}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Klik valid</dt><dd className="font-black">{formatNumber(data.summary.valid_clicks)}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Klik tidak valid</dt><dd className="font-black">{formatNumber(data.summary.invalid_clicks)}</dd></div>
           </dl>
           <Link className={`${secondaryButtonClass} mt-6 w-full`} to="/wallet">
             Lihat wallet <ArrowRight className="h-4 w-4" />
@@ -161,7 +181,7 @@ export function DashboardPage({ user }: { user: User }) {
                 </div>
                 <div className="flex items-center gap-3 text-sm">
                   <Badge tone={statusTone(link.status)}>{statusLabel(link.status)}</Badge>
-                  <span className="font-bold text-slate-600 dark:text-slate-300">{formatNumber(link.billable_events_count)} billable</span>
+                  <span className="font-bold text-slate-600 dark:text-slate-300">{formatNumber(link.billable_events_count)} kandidat</span>
                 </div>
               </div>
             ))}
@@ -366,7 +386,7 @@ export function LinksPage() {
                     <span className="inline-flex items-center gap-1.5"><Eye className="h-4 w-4" /> {formatNumber(link.raw_visits_count)} raw</span>
                     <span>{formatNumber(link.valid_clicks_count)} valid</span>
                     <span>{formatNumber(link.invalid_clicks_count)} invalid</span>
-                    <span className="font-black text-cyan-700 dark:text-cyan-300">{formatNumber(link.billable_events_count)} billable</span>
+                    <span className="font-black text-cyan-700 dark:text-cyan-300">{formatNumber(link.billable_events_count)} kandidat</span>
                     <span>Dibuat {formatDate(link.created_at)}</span>
                   </div>
                 </div>
@@ -417,33 +437,61 @@ export function WalletPage() {
   if (loading) return <Loading label="Memuat wallet..." />
   if (error || !data) return <ErrorBox message={error || 'Wallet tidak tersedia.'} />
 
+  const awaitingEarnings = data.earnings.filter((earning) => earning.status === 'awaiting_reconciliation')
+  const awaitingCount =
+    data.awaiting_reconciliation_count ?? data.summary?.awaiting_reconciliation_count ?? awaitingEarnings.length
+  const awaitingAmount = data.awaiting_reconciliation_amount ?? data.summary?.awaiting_reconciliation_amount
+  const rejectedClicks =
+    data.reconciliation_rejected_clicks ??
+    data.summary?.reconciliation_rejected_clicks ??
+    data.earnings.filter((earning) => earning.status === 'reconciliation_rejected').length
+
   return (
     <>
       <PageHeader
         eyebrow="Keuangan publisher"
         title="Wallet & earning"
-        description="Earning estimasi masuk saldo pending. Setelah admin mengonfirmasi rekonsiliasi, saldo berpindah ke tersedia melalui ledger."
+        description="Klik kandidat menunggu rekonsiliasi pendapatan provider (biasanya H+1). Yang lolos masuk saldo pending, lalu ke saldo tersedia setelah konfirmasi admin melalui ledger."
         action={<Link className={primaryButtonClass} to="/withdrawals">Ajukan withdrawal</Link>}
       />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Saldo tersedia" value={formatIdr(data.wallet.available_balance)} hint={`Minimum withdrawal ${formatIdr(data.minimum_withdrawal_idr)}`} icon={<WalletCards className="h-5 w-5" />} />
-        <StatCard label="Saldo pending" value={formatIdr(data.wallet.pending_balance)} hint="Menunggu konfirmasi earning." icon={<BadgeDollarSign className="h-5 w-5" />} />
+        <StatCard label="Saldo pending" value={formatIdr(data.wallet.pending_balance)} hint="Sudah lolos rekonsiliasi, menunggu konfirmasi admin." icon={<BadgeDollarSign className="h-5 w-5" />} />
+        <StatCard label="Menunggu rekonsiliasi" value={awaitingAmount !== undefined ? formatIdr(Number(awaitingAmount)) : `${formatNumber(awaitingCount)} klik`} hint={`${formatNumber(awaitingCount)} klik kandidat; nominal ditentukan setelah laporan pendapatan provider direkonsiliasi, biasanya H+1. Terpisah dari saldo pending dan belum bisa ditarik.`} icon={<Hourglass className="h-5 w-5" />} />
         <StatCard label="Saldo tereservasi" value={formatIdr(data.wallet.reserved_balance)} hint="Sedang diajukan untuk withdrawal." icon={<ShieldAlert className="h-5 w-5" />} />
       </div>
+
+      <Card className="mt-5 border-cyan-200 bg-cyan-50 dark:border-cyan-400/20 dark:bg-cyan-400/10">
+        <p className="text-sm leading-6 text-slate-700 dark:text-slate-200">
+          <strong>Menunggu rekonsiliasi ≠ saldo pending.</strong> Klik kandidat belum punya nominal pasti karena
+          jaringan iklan melaporkan pendapatan secara agregat harian, biasanya baru tersedia H+1. Setelah
+          direkonsiliasi dan lolos ambang, earning masuk saldo pending; setelah admin mengonfirmasi, barulah menjadi
+          saldo tersedia yang bisa ditarik.
+          {rejectedClicks > 0 && <> Saat ini {formatNumber(rejectedClicks)} klik tercatat ditolak rekonsiliasi.</>}
+        </p>
+      </Card>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-2">
         <Card>
           <h2 className="mb-5 text-lg font-black text-slate-950 dark:text-white">Earning terbaru</h2>
           {data.earnings.length === 0 ? (
-            <EmptyState title="Belum ada earning" description="Billable event pertama akan muncul di sini sebagai estimasi." />
+            <EmptyState title="Belum ada earning" description="Klik kandidat pertama akan muncul di sini berstatus menunggu rekonsiliasi, lalu menjadi pending setelah pendapatan provider direkonsiliasi (biasanya H+1)." />
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-white/10">
               {data.earnings.map((earning) => (
                 <div key={earning.id} className="flex items-start justify-between gap-4 py-4">
                   <div>
-                    <p className="font-black text-slate-950 dark:text-white">{formatIdr(earning.amount)}</p>
+                    <p className="font-black text-slate-950 dark:text-white">
+                      {earning.status === 'awaiting_reconciliation' && Number(earning.amount) === 0
+                        ? 'Nominal menunggu rekonsiliasi'
+                        : formatIdr(earning.amount)}
+                    </p>
                     <p className="text-sm text-slate-500 dark:text-slate-400">
-                      {earning.shortlink?.code ?? 'Shortlink'} · CPM {formatIdr(earning.cpm_snapshot)} · {formatDate(earning.created_at)}
+                      {earning.shortlink?.code ?? 'Shortlink'}
+                      {Number(earning.cpm_snapshot ?? 0) > 0 && earning.status !== 'awaiting_reconciliation'
+                        ? ` · CPM ${formatIdr(earning.cpm_snapshot ?? 0)}`
+                        : ''}
+                      {' '}· {formatDate(earning.created_at)}
                     </p>
                   </div>
                   <Badge tone={statusTone(earning.status)}>{statusLabel(earning.status)}</Badge>

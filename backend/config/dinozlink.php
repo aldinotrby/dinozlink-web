@@ -39,7 +39,19 @@ return [
         'ad_slot_label' => 'Ruang iklan pengujian',
         'article_stages_count' => '3',
         'article_min_seconds' => '5',
+        // Timer per tahap artikel (detik), ditegakkan server di setiap tahap.
+        'article_1_seconds' => '25',
+        'article_2_seconds' => '15',
+        'article_3_seconds' => '15',
         'final_countdown_seconds' => '5',
+        // Rekonsiliasi pendapatan iklan agregat (lihat
+        // docs/REVENUE_RECONCILIATION.md). Ambang dalam IDR per klik
+        // kandidat: rata-rata pendapatan provider >= ambang valid
+        // disetujui, < ambang tolak ditolak, di antaranya ditahan.
+        'reconciliation_valid_threshold_idr' => '60',
+        'reconciliation_reject_threshold_idr' => '50',
+        'publisher_revenue_share_percent' => '70',
+        'reconciliation_include_landing' => '0',
         'scroll_required' => '1',
         'landing_ads_enabled' => '1',
         'final_ads_enabled' => '1',

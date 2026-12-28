@@ -149,13 +149,23 @@ export function statusLabel(status: string): string {
     disabled: 'Nonaktif',
     flagged: 'Ditandai',
     suspended: 'Ditangguhkan',
-    estimated: 'Estimasi',
+    awaiting_reconciliation: 'Menunggu rekonsiliasi',
+    estimated: 'Pending (sudah direkonsiliasi)',
     confirmed: 'Terkonfirmasi',
+    reconciliation_rejected: 'Ditolak rekonsiliasi',
     rejected: 'Ditolak',
-    reversed: 'Dibalik',
+    reversed: 'Dibalikkan',
+    candidate: 'Kandidat',
+    ready: 'Siap diproses',
+    awaiting_report: 'Menunggu laporan provider',
+    no_report: 'Belum ada laporan',
+    held: 'Ditahan — keputusan manual',
+    manual_review: 'Ditahan — keputusan manual',
+    processed: 'Terproses',
+    credited: 'Sudah dikreditkan',
     pending: 'Menunggu',
     approved: 'Disetujui',
-    processing: 'Dipreds',
+    processing: 'Diproses',
     paid: 'Dibayar',
     failed: 'Gagal',
     cancelled: 'Dibatalkan',
@@ -167,8 +177,8 @@ export function statusLabel(status: string): string {
 }
 
 export function statusTone(status: string): 'slate' | 'green' | 'sky' | 'red' | 'cyan' {
-  if (['active', 'confirmed', 'paid', 'resolved', 'approved'].includes(status)) return 'green'
-  if (['pending', 'estimated', 'processing', 'reviewing', 'open'].includes(status)) return 'sky'
-  if (['disabled', 'suspended', 'rejected', 'failed', 'flagged'].includes(status)) return 'red'
+  if (['active', 'confirmed', 'paid', 'resolved', 'approved', 'processed', 'credited'].includes(status)) return 'green'
+  if (['pending', 'estimated', 'processing', 'reviewing', 'open', 'awaiting_reconciliation', 'candidate', 'ready', 'awaiting_report', 'no_report', 'held', 'manual_review'].includes(status)) return 'sky'
+  if (['disabled', 'suspended', 'rejected', 'reconciliation_rejected', 'failed', 'flagged'].includes(status)) return 'red'
   return 'slate'
 }
