@@ -52,6 +52,14 @@ class AdminController extends Controller
                     'valid_clicks' => (int) ($counts['valid_click'] ?? 0),
                     'invalid_clicks' => (int) ($counts['invalid_click'] ?? 0),
                     'billable_events' => (int) ($counts['billable_event'] ?? 0),
+                    'candidate_clicks' => (int) ($counts['candidate_click'] ?? 0),
+                    'candidate_earnings_count' => EarningRecord::query()->where('status', 'awaiting_reconciliation')->count(),
+                    'candidate_earnings_amount' => Presenter::money(EarningRecord::query()->where('status', 'awaiting_reconciliation')->sum('amount')),
+                    'awaiting_reconciliation_count' => EarningRecord::query()->where('status', 'awaiting_reconciliation')->count(),
+                    'awaiting_reconciliation_amount' => Presenter::money(EarningRecord::query()->where('status', 'awaiting_reconciliation')->sum('amount')),
+                    'reconciliation_rejected_count' => EarningRecord::query()->where('status', 'reconciliation_rejected')->count(),
+                    'reconciliation_rejected_amount' => Presenter::money(EarningRecord::query()->where('status', 'reconciliation_rejected')->sum('amount')),
+                    'reconciliation_rejected_clicks' => (int) ($counts['reconciliation_rejected'] ?? 0),
                     'estimated_earnings' => Presenter::money(EarningRecord::query()->where('status', 'estimated')->sum('amount')),
                     'estimated_earnings_count' => EarningRecord::query()->where('status', 'estimated')->count(),
                     'confirmed_earnings' => Presenter::money(EarningRecord::query()->where('status', 'confirmed')->sum('amount')),
@@ -119,7 +127,7 @@ class AdminController extends Controller
             ->pluck('total', 'status');
 
         $links = Shortlink::query()->where('user_id', $user->id)->latest()->limit(20)->get();
-        $earnings = EarningRecord::query()->with('shortlink')->where('user_id', $user->id)
+        $earnings = EarningRecord::query()->with(['shortlink', 'revenueReconciliation'])->where('user_id', $user->id)
             ->latest()->limit(20)->get();
         $withdrawals = Withdrawal::query()->where('user_id', $user->id)->latest()->limit(20)->get();
 
@@ -134,6 +142,13 @@ class AdminController extends Controller
                     'valid_clicks' => (int) ($eventCounts['valid_click'] ?? 0),
                     'invalid_clicks' => (int) ($eventCounts['invalid_click'] ?? 0),
                     'billable_events' => (int) ($eventCounts['billable_event'] ?? 0),
+                    'candidate_clicks' => (int) ($eventCounts['candidate_click'] ?? 0),
+                    'candidate_earnings_count' => EarningRecord::query()->where('user_id', $user->id)->where('status', 'awaiting_reconciliation')->count(),
+                    'candidate_earnings_amount' => Presenter::money(EarningRecord::query()->where('user_id', $user->id)->where('status', 'awaiting_reconciliation')->sum('amount')),
+                    'awaiting_reconciliation_count' => EarningRecord::query()->where('user_id', $user->id)->where('status', 'awaiting_reconciliation')->count(),
+                    'awaiting_reconciliation_amount' => Presenter::money(EarningRecord::query()->where('user_id', $user->id)->where('status', 'awaiting_reconciliation')->sum('amount')),
+                    'reconciliation_rejected_count' => EarningRecord::query()->where('user_id', $user->id)->where('status', 'reconciliation_rejected')->count(),
+                    'reconciliation_rejected_amount' => Presenter::money(EarningRecord::query()->where('user_id', $user->id)->where('status', 'reconciliation_rejected')->sum('amount')),
                     'estimated_earnings' => Presenter::money(
                         EarningRecord::query()->where('user_id', $user->id)->where('status', 'estimated')->sum('amount')
                     ),
@@ -187,7 +202,7 @@ class AdminController extends Controller
 
     public function earnings(Request $request): JsonResponse
     {
-        $query = EarningRecord::query()->with(['user', 'shortlink'])->latest();
+        $query = EarningRecord::query()->with(['user', 'shortlink', 'revenueReconciliation'])->latest();
         if ($status = $request->query('status')) {
             $query->where('status', $status);
         }
@@ -379,16 +394,31 @@ class AdminController extends Controller
             'ad_slot_label' => ['sometimes', 'string', 'max:100'],
             'article_stages_count' => ['sometimes', 'integer', 'min:1', 'max:3'],
             'article_min_seconds' => ['sometimes', 'integer', 'min:0', 'max:60'],
+            'article_1_seconds' => ['sometimes', 'integer', 'min:0', 'max:300'],
+            'article_2_seconds' => ['sometimes', 'integer', 'min:0', 'max:300'],
+            'article_3_seconds' => ['sometimes', 'integer', 'min:0', 'max:300'],
             'final_countdown_seconds' => ['sometimes', 'integer', 'min:0', 'max:60'],
+            'reconciliation_valid_threshold_idr' => ['sometimes', 'numeric', 'min:0', 'max:100000000'],
+            'reconciliation_reject_threshold_idr' => ['sometimes', 'numeric', 'min:0', 'max:100000000'],
+            'publisher_revenue_share_percent' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'reconciliation_include_landing' => ['sometimes', 'boolean'],
             'scroll_required' => ['sometimes', 'boolean'],
             'landing_ads_enabled' => ['sometimes', 'boolean'],
             'final_ads_enabled' => ['sometimes', 'boolean'],
         ]);
 
-        foreach (['scroll_required', 'landing_ads_enabled', 'final_ads_enabled'] as $booleanKey) {
+        foreach (['scroll_required', 'landing_ads_enabled', 'final_ads_enabled', 'reconciliation_include_landing'] as $booleanKey) {
             if (array_key_exists($booleanKey, $data)) {
                 $data[$booleanKey] = filter_var($data[$booleanKey], FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
             }
+        }
+
+        $merged = array_merge($settings->all(), $data);
+        if ((float) ($merged['reconciliation_reject_threshold_idr'] ?? 50)
+            > (float) ($merged['reconciliation_valid_threshold_idr'] ?? 60)) {
+            throw ValidationException::withMessages([
+                'reconciliation_reject_threshold_idr' => 'Ambang tolak tidak boleh lebih besar dari ambang valid.',
+            ]);
         }
 
         $old = $settings->all();
