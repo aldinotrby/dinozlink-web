@@ -146,6 +146,118 @@ export interface Paginated<T> {
   }
 }
 
+/* ---------- Admin ---------- */
+
+export interface AdminUser extends User {
+  links_count?: number
+}
+
+export interface AdminUserDetail {
+  user: AdminUser
+  wallet: Wallet | null
+  stats: {
+    raw_visits: number
+    valid_clicks: number
+    invalid_clicks: number
+    billable_events: number
+    total_links: number
+  }
+  links: Shortlink[]
+  earnings: Earning[]
+  withdrawals: Withdrawal[]
+}
+
+export interface AdminEarning extends Earning {
+  user?: User | null
+  shortlink: { id?: string; code: string; title: string | null } | null
+}
+
+export type AdPlacement = 'landing' | 'article_1' | 'article_2' | 'article_3' | 'final'
+
+export type AdType =
+  | 'banner'
+  | 'native'
+  | 'social_bar'
+  | 'vignette'
+  | 'popunder'
+  | 'direct_link'
+  | 'iframe'
+  | 'script'
+  | 'html_sponsor'
+
+export type AdPosition = 'top' | 'middle' | 'bottom' | 'sticky_bottom' | 'sidebar'
+
+export type AdRenderMode = 'page_script' | 'iframe'
+
+export interface AdSlot {
+  id: string
+  placement: AdPlacement
+  name: string
+  platform: string
+  ad_type: AdType
+  position: AdPosition
+  render_mode: AdRenderMode
+  code: string
+  is_active: boolean
+  sort_order: number
+  notes: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface Article {
+  id: string
+  stage: number
+  slug: string
+  title: string
+  excerpt: string | null
+  body: string
+  cover_url: string | null
+  author_name: string | null
+  is_published: boolean
+  published_at: string | null
+}
+
+export interface AuditLog {
+  id: string
+  action: string
+  actor: { name: string; email: string } | null
+  target_type: string | null
+  target_id: string | number | null
+  created_at: string | null
+}
+
+export interface AdPlacementStatus {
+  placement: AdPlacement
+  active_slots: number
+  total_slots: number
+}
+
+export interface AdminOverview {
+  summary: {
+    total_users?: number
+    active_users?: number
+    suspended_users?: number
+    total_members?: number
+    active_members?: number
+    suspended_members?: number
+    total_links: number
+    raw_visits: number
+    valid_clicks: number
+    invalid_clicks: number
+    billable_events: number
+    estimated_earnings: string
+    estimated_earnings_count: number
+    confirmed_earnings: string
+    pending_withdrawals: number
+    paid_withdrawals_amount: string
+    open_abuse_reports: number
+    ad_placements?: AdPlacementStatus[]
+    articles_published?: number
+  }
+  settings: SettingsMap
+}
+
 export interface SecurityConfig {
   require_email_verification: boolean
   require_admin_two_factor: boolean

@@ -29,6 +29,13 @@ import {
   secondaryButtonClass,
 } from './components'
 
+/** Beranda sesuai peran: admin murni kontrol platform, member ke dashboard publisher. */
+function homePath(user: User | null): string {
+  return user?.role === 'admin' ? '/admin' : '/dashboard'
+}
+
+const ADMIN_ONLY_NOTICE = 'Akun admin hanya untuk kontrol platform. Halaman publisher tidak tersedia untuk akun ini.'
+
 function Logo() {
   return (
     <span className="inline-flex items-center">
@@ -111,7 +118,7 @@ function LoginPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) => vo
           ),
         })
         onLogin(response.data.user)
-        navigate('/dashboard', { replace: true })
+        navigate(homePath(response.data.user), { replace: true })
         return
       }
 
@@ -126,7 +133,7 @@ function LoginPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) => vo
       }
       if (!response.data.user) throw new Error('Login gagal.')
       onLogin(response.data.user)
-      navigate('/dashboard', { replace: true })
+      navigate(homePath(response.data.user), { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login gagal.')
       setTurnstileReset((value) => value + 1)
@@ -373,14 +380,22 @@ function AppLayout({
   children: ReactNode
 }) {
   const location = useLocation()
-  const nav = [
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/links', label: 'Shortlink', icon: Link2 },
-    { to: '/wallet', label: 'Wallet', icon: WalletCards },
-    { to: '/withdrawals', label: 'Withdrawal', icon: Landmark },
-    { to: '/settings', label: 'Pengaturan', icon: Settings },
-    ...(user.role === 'admin' ? [{ to: '/admin', label: 'Admin', icon: ShieldCheck }] : []),
-  ]
+  const navigate = useNavigate()
+  const isAdmin = user.role === 'admin'
+  const notice = (location.state as { notice?: string } | null)?.notice
+  // Pemisahan peran tegas: admin hanya Panel Admin + Pengaturan/Keamanan + Keluar.
+  const nav = isAdmin
+    ? [
+        { to: '/admin', label: 'Panel Admin', icon: ShieldCheck },
+        { to: '/settings', label: 'Pengaturan / Keamanan', icon: Settings },
+      ]
+    : [
+        { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { to: '/links', label: 'Shortlink', icon: Link2 },
+        { to: '/wallet', label: 'Wallet', icon: WalletCards },
+        { to: '/withdrawals', label: 'Withdrawal', icon: Landmark },
+        { to: '/settings', label: 'Pengaturan', icon: Settings },
+      ]
 
   return (
     <div className="min-h-screen app-bg text-slate-950 dark:text-white">
@@ -405,13 +420,31 @@ function AppLayout({
               </NavLink>
             )
           })}
+          <button
+            onClick={() => void onLogout()}
+            className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-extrabold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white"
+          >
+            <LogOut className="h-5 w-5" /> Keluar
+          </button>
         </nav>
         <div className="mt-auto rounded-3xl border border-cyan-200 bg-cyan-50 p-4 dark:border-cyan-400/20 dark:bg-cyan-400/10">
-          <BarChart3 className="h-6 w-6 text-cyan-700 dark:text-cyan-300" />
-          <p className="mt-3 text-sm font-black text-slate-950 dark:text-white">CPM MVP masih contoh</p>
-          <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
-            Tarif final menunggu jaringan iklan atau sponsor langsung yang benar-benar terhubung.
-          </p>
+          {isAdmin ? (
+            <>
+              <ShieldCheck className="h-6 w-6 text-cyan-700 dark:text-cyan-300" />
+              <p className="mt-3 text-sm font-black text-slate-950 dark:text-white">Mode kontrol platform</p>
+              <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                Akun admin hanya untuk kontrol platform: member, iklan, artikel, earning, dan payout. Akun ini tidak membuat shortlink dan tidak menerima earning.
+              </p>
+            </>
+          ) : (
+            <>
+              <BarChart3 className="h-6 w-6 text-cyan-700 dark:text-cyan-300" />
+              <p className="mt-3 text-sm font-black text-slate-950 dark:text-white">CPM MVP masih contoh</p>
+              <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                Tarif final menunggu jaringan iklan atau sponsor langsung yang benar-benar terhubung.
+              </p>
+            </>
+          )}
         </div>
       </aside>
 
@@ -451,13 +484,30 @@ function AppLayout({
                 </NavLink>
               )
             })}
+            <button
+              onClick={() => void onLogout()}
+              className="flex shrink-0 items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+            >
+              <LogOut className="h-4 w-4" /> Keluar
+            </button>
           </nav>
         </header>
         <main className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
+          {notice && (
+            <div className="mb-6 flex items-start justify-between gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
+              <span>{notice}</span>
+              <button
+                className="shrink-0 font-black underline"
+                onClick={() => navigate(location.pathname, { replace: true, state: null })}
+              >
+                Tutup
+              </button>
+            </div>
+          )}
           {!user.email_verified && (
             <div className="mb-6 rounded-3xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-900 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-100">
               <strong>Email belum terverifikasi.</strong> Periksa inbox Anda, atau kirim ulang tautan verifikasi dari{' '}
-              <Link className="font-black underline" to="/settings">Pengaturan → Keamanan akun</Link>.
+              <Link className="font-black underline" to="/settings">{isAdmin ? 'Pengaturan / Keamanan' : 'Pengaturan → Keamanan akun'}</Link>.
             </div>
           )}
           {children}
@@ -507,14 +557,14 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
+      <Route path="/" element={<Navigate to={user ? homePath(user) : '/login'} replace />} />
       <Route
         path="/login"
-        element={user ? <Navigate to="/dashboard" replace /> : <LoginPage onLogin={setUser} dark={dark} toggleTheme={toggle} />}
+        element={user ? <Navigate to={homePath(user)} replace /> : <LoginPage onLogin={setUser} dark={dark} toggleTheme={toggle} />}
       />
       <Route
         path="/register"
-        element={user ? <Navigate to="/dashboard" replace /> : <RegisterPage onLogin={setUser} dark={dark} toggleTheme={toggle} />}
+        element={user ? <Navigate to={homePath(user)} replace /> : <RegisterPage onLogin={setUser} dark={dark} toggleTheme={toggle} />}
       />
       <Route path="/forgot-password" element={<ForgotPasswordPage dark={dark} toggleTheme={toggle} />} />
       <Route path="/reset-password" element={<ResetPasswordPage dark={dark} toggleTheme={toggle} />} />
@@ -525,13 +575,30 @@ export default function App() {
           user ? (
             <AppLayout user={user} dark={dark} toggleTheme={toggle} onLogout={logout}>
               <Routes>
-                <Route path="dashboard" element={<DashboardPage user={user} />} />
-                <Route path="links" element={<LinksPage />} />
-                <Route path="wallet" element={<WalletPage />} />
-                <Route path="withdrawals" element={<WithdrawalsPage />} />
+                {user.role === 'admin' ? (
+                  <>
+                    {/* Admin: halaman publisher ditolak dan diarahkan ke panel kontrol. */}
+                    <Route path="dashboard" element={<Navigate to="/admin" replace state={{ notice: ADMIN_ONLY_NOTICE }} />} />
+                    <Route path="links" element={<Navigate to="/admin" replace state={{ notice: ADMIN_ONLY_NOTICE }} />} />
+                    <Route path="wallet" element={<Navigate to="/admin" replace state={{ notice: ADMIN_ONLY_NOTICE }} />} />
+                    <Route path="withdrawals" element={<Navigate to="/admin" replace state={{ notice: ADMIN_ONLY_NOTICE }} />} />
+                    <Route path="admin" element={<AdminPage />} />
+                  </>
+                ) : (
+                  <>
+                    <Route path="dashboard" element={<DashboardPage user={user} />} />
+                    <Route path="links" element={<LinksPage />} />
+                    <Route path="wallet" element={<WalletPage />} />
+                    <Route path="withdrawals" element={<WithdrawalsPage />} />
+                    <Route
+                      path="admin"
+                      element={<Navigate to="/dashboard" replace state={{ notice: 'Panel admin hanya untuk akun admin platform.' }} />}
+                    />
+                  </>
+                )}
+                {/* Profil + keamanan (termasuk 2FA) dipakai bersama kedua peran. */}
                 <Route path="settings" element={<SettingsPage user={user} onUserChange={setUser} />} />
-                <Route path="admin" element={user.role === 'admin' ? <AdminPage /> : <Navigate to="/dashboard" replace />} />
-                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                <Route path="*" element={<Navigate to={homePath(user)} replace />} />
               </Routes>
             </AppLayout>
           ) : (
