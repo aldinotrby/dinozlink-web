@@ -290,6 +290,9 @@
         .foot-col a{display:block;padding:5px 0;color:var(--muted);font-size:14.5px;font-weight:600}
         .foot-col a:hover{color:var(--teal-deep)}
         .foot-bottom{border-top:1px solid var(--line);padding:20px 0 26px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:13.5px}
+        footer.foot-compact{margin-top:0}
+        .foot-mini{display:flex;align-items:center;justify-content:center;gap:8px 18px;flex-wrap:wrap;padding:16px 0 20px;color:var(--muted);font-size:13px;text-align:center}
+        .foot-mini a{font-weight:700;color:var(--teal-deep)}
 
         @media(max-width:1020px){
             .links a:not(.btn){display:none}
@@ -398,6 +401,14 @@
 
 <main>@yield('content')</main>
 
+@if (View::hasSection('compact-footer'))
+<footer class="foot-compact">
+    <div class="wrap foot-mini">
+        <span>© {{ date('Y') }} DinozLink</span>
+        <a href="{{ route('report-abuse') }}">Laporkan link</a>
+    </div>
+</footer>
+@else
 <footer>
     <div class="wrap">
         <div class="foot-grid">
@@ -433,6 +444,7 @@
         </div>
     </div>
 </footer>
+@endif
 
 <script>
 (function () {
