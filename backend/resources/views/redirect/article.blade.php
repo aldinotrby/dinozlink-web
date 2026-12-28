@@ -2,13 +2,14 @@
 
 @section('title', $article['title'])
 @section('description', $article['excerpt'] ?? 'Artikel DinozLink')
+@section('compact-footer', '1')
 
 @push('head')
     <meta name="robots" content="noindex,nofollow">
     <style>
         #reading-progress{position:fixed;top:0;left:0;right:0;height:4px;z-index:60;background:rgba(14,143,168,.18)}
         #reading-progress-bar{display:block;height:100%;width:0;background:var(--cyan);transition:width .12s linear}
-        .article-wrap{padding:44px 0 84px}
+        .article-wrap{padding:44px 0 36px}
         .article-layout{display:grid;grid-template-columns:minmax(0,780px);justify-content:center;gap:34px}
         .article-layout.has-sidebar{grid-template-columns:minmax(0,760px) 300px}
         .article-card{background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow-sm);padding:clamp(24px,4.5vw,46px);min-width:0}
@@ -30,7 +31,7 @@
         .article-sidebar .sidebar-sticky{position:sticky;top:96px}
         .continue-box{margin-top:34px;border-top:1px solid var(--line);padding-top:26px;text-align:center}
         .continue-hint{color:var(--muted);font-size:14.5px;margin:0 0 16px;line-height:1.65}
-        .continue-button{width:100%;max-width:520px;padding:17px 28px;font-size:17px}
+        .continue-button{width:auto;min-width:190px;max-width:min(260px,100%);min-height:46px;padding:12px 24px;font-size:15px}
         .continue-note{margin:18px auto 0;max-width:560px;color:var(--muted);font-size:13.5px;line-height:1.65}
         .continue-note a{font-weight:750;color:var(--teal-deep)}
         .flow-error{border:1px solid #fecdd3;background:#fff5f6;color:#9f1239;border-radius:16px;padding:14px 16px;margin:0 0 18px;font-weight:650;line-height:1.6}
@@ -39,7 +40,7 @@
             .article-sidebar .sidebar-sticky{position:static}
         }
         @media(max-width:640px){
-            .article-wrap{padding:26px 0 64px}
+            .article-wrap{padding:26px 0 28px}
             .article-card{border-radius:22px}
             .article-body{font-size:16.5px}
         }
@@ -104,7 +105,8 @@
 
             @include('partials.ad-slots', ['slots' => $adSlots, 'position' => 'bottom'])
 
-            <div class="continue-box">
+            <div id="article-end" aria-hidden="true"></div>
+            <div class="continue-box" id="continue-box">
                 @if (!empty($error))
                     <p class="flow-error" role="alert">{{ $error }}</p>
                 @endif
@@ -166,33 +168,71 @@
     var progressBar = document.getElementById('reading-progress-bar');
     if (!button || !hint || !scrollInput) return;
 
-    function scrollState() {
+    var endMarker = document.getElementById('article-end');
+    var continueBox = document.getElementById('continue-box');
+    var endSeen = false;
+
+    function markEndSeen() {
+        if (!endSeen) { endSeen = true; update(); }
+    }
+
+    // Syarat scroll terpenuhi begitu akhir artikel / kotak tombol terlihat
+    // di layar — bukan persentase seluruh dokumen (footer & iklan membuat
+    // ambang persen lama tidak tercapai di HP walau tombol sudah terlihat).
+    if ('IntersectionObserver' in window) {
+        var endObserver = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                    markEndSeen();
+                    endObserver.disconnect();
+                }
+            });
+        }, { threshold: 0, rootMargin: '0px 0px -8% 0px' });
+        if (endMarker) endObserver.observe(endMarker);
+        if (continueBox) endObserver.observe(continueBox);
+    }
+
+    function endVisible() {
+        if (endSeen) return true;
+        var target = continueBox || endMarker;
+        if (!target) return true;
+        var rect = target.getBoundingClientRect();
+        // Kotak tombol sudah masuk layar, atau artikel pendek sehingga
+        // halaman tidak bisa di-scroll: syarat scroll dianggap terpenuhi.
         var doc = document.documentElement;
         var maxScroll = Math.max(0, doc.scrollHeight - window.innerHeight);
-        var fraction = maxScroll <= 0 ? 1 : Math.min(1, Math.max(0, window.scrollY / maxScroll));
-        return {
-            fraction: fraction,
-            // Halaman yang tidak bisa di-scroll dianggap selesai dibaca.
-            completed: !scrollRequired || maxScroll <= 0 || fraction >= 0.85
-        };
+        if (maxScroll <= 4 || rect.top < window.innerHeight) {
+            endSeen = true;
+            return true;
+        }
+        return false;
+    }
+
+    function readingFraction() {
+        var body = document.querySelector('.article-body');
+        if (!body) return endSeen ? 1 : 0;
+        var rect = body.getBoundingClientRect();
+        var total = Math.max(1, rect.height - window.innerHeight * 0.5);
+        var read = Math.min(total, Math.max(0, -rect.top + window.innerHeight * 0.5));
+        return Math.min(1, read / total);
     }
 
     function update() {
-        var state = scrollState();
+        var scrolled = !scrollRequired || endVisible();
         var remaining = Math.max(0, Math.ceil((minWaitAt - Date.now()) / 1000));
-        if (progressBar) progressBar.style.width = (state.fraction * 100) + '%';
-        scrollInput.value = state.completed ? '1' : '0';
+        if (progressBar) progressBar.style.width = ((scrolled ? 1 : readingFraction()) * 100) + '%';
+        scrollInput.value = scrolled ? '1' : '0';
         if (timerSeconds) timerSeconds.textContent = remaining;
-        button.disabled = !(state.completed && remaining <= 0);
+        button.disabled = !(scrolled && remaining <= 0);
 
-        if (state.completed && remaining <= 0) {
+        if (scrolled && remaining <= 0) {
             hint.textContent = 'Siap! Tekan tombol Lanjutkan untuk ke langkah berikutnya.';
-        } else if (!state.completed && remaining > 0) {
-            hint.textContent = 'Scroll ke bawah untuk melanjutkan · tunggu ' + remaining + ' detik lagi.';
-        } else if (!state.completed) {
-            hint.textContent = 'Scroll ke bawah untuk melanjutkan.';
+        } else if (!scrolled && remaining > 0) {
+            hint.textContent = 'Scroll ke bawah sampai akhir artikel · tunggu ' + remaining + ' detik lagi.';
+        } else if (!scrolled) {
+            hint.textContent = 'Scroll ke bawah sampai akhir artikel untuk melanjutkan.';
         } else {
-            hint.textContent = 'Tunggu ' + remaining + ' detik lagi sebelum melanjutkan.';
+            hint.textContent = 'Sudah sampai bawah. Tunggu ' + remaining + ' detik lagi sebelum melanjutkan.';
         }
     }
 

@@ -114,6 +114,28 @@ class ArticleFlowTest extends TestCase
         $this->assertSame(1, ShortlinkEvent::query()->where('status', 'candidate_click')->count());
     }
 
+    public function test_article_and_final_use_compact_footer_and_small_continue_button(): void
+    {
+        $link = $this->makeLink(User::factory()->create(), 'footer123');
+
+        $page = $this->visit($link)->assertOk()
+            ->assertSee('foot-mini', false)
+            ->assertDontSee('class="foot-grid"', false)
+            ->assertSee('id="article-end"', false)
+            ->assertSee('IntersectionObserver', false)
+            ->assertSee('.continue-button{width:auto;min-width:190px', false);
+
+        $page = $this->advance($link, $page);
+        $page = $this->advance($link, $page);
+        $this->advance($link, $page)->assertOk()
+            ->assertSee('foot-mini', false)
+            ->assertDontSee('class="foot-grid"', false)
+            ->assertSee('.final-button{width:auto;min-width:220px', false);
+
+        // Landing tetap memakai footer lengkap.
+        $this->get('/')->assertOk()->assertSee('class="foot-grid"', false);
+    }
+
     public function test_jumping_straight_to_destination_from_first_stage_is_rejected(): void
     {
         $link = $this->makeLink(User::factory()->create(), 'lompat123');
