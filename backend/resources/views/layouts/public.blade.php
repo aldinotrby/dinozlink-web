@@ -295,7 +295,7 @@
         .foot-mini a{font-weight:700;color:var(--teal-deep)}
 
         @media(max-width:1020px){
-            .links a:not(.btn){display:none}
+            .links>a:not(.btn){display:none}
             .nav-menu{display:block}
             .hero{grid-template-columns:1fr;gap:64px;padding-top:48px}
             .preview,.security{grid-template-columns:1fr;gap:44px}
@@ -309,7 +309,7 @@
         }
         @media(max-width:640px){
             .wrap{width:calc(100% - 32px)}
-            .links .btn{display:none}
+            .links>.btn{display:none}
             .brand img{height:46px}
             .hero{padding-top:36px}
             .hero-logo{height:68px}
