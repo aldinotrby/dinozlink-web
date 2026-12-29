@@ -49,9 +49,12 @@ class DinozLinkMvpTest extends TestCase
         $this->postJson('/api/auth/register', [
             'name' => 'Publisher Satu',
             'email' => 'publisher@example.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
-        ])->assertCreated()->assertJsonPath('data.user.email', 'publisher@example.com');
+            'city' => 'Surabaya',
+            'password' => 'Password#123',
+            'password_confirmation' => 'Password#123',
+        ])->assertCreated()
+            ->assertJsonPath('data.user.email', 'publisher@example.com')
+            ->assertJsonPath('data.user.city', 'Surabaya');
 
         $this->getJson('/api/auth/me')->assertOk()->assertJsonPath('data.user.role', 'user');
         $this->postJson('/api/auth/logout')->assertOk();
@@ -59,7 +62,7 @@ class DinozLinkMvpTest extends TestCase
 
         $this->postJson('/api/auth/login', [
             'email' => 'publisher@example.com',
-            'password' => 'password123',
+            'password' => 'Password#123',
         ])->assertOk()->assertJsonPath('data.user.email', 'publisher@example.com');
     }
 

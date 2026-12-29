@@ -8,6 +8,11 @@ return [
     // Trusted operator-provided HTML for a manual/direct advertiser slot.
     // Never populate this with AdSense code for the interstitial page.
     'manual_ad_slot_html' => env('DINOZLINK_MANUAL_AD_SLOT_HTML'),
+    'google' => [
+        // OAuth Client ID (Web) untuk login Google. Bukan API key dan
+        // bukan client secret; lihat docs/GOOGLE_LOGIN.md.
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+    ],
     'security' => [
         // Enforcement is deliberately opt-in. Keep false locally until SMTP
         // works and existing accounts have had a chance to verify.

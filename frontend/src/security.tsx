@@ -17,6 +17,7 @@ import {
 } from './components'
 
 const envSiteKey = (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined)?.trim() || null
+const envGoogleClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() || null
 
 export function useSecurityConfig(): SecurityConfig {
   const [config, setConfig] = useState<SecurityConfig>({
@@ -24,6 +25,8 @@ export function useSecurityConfig(): SecurityConfig {
     require_admin_two_factor: false,
     turnstile_enabled: Boolean(envSiteKey),
     turnstile_site_key: envSiteKey,
+    google_enabled: Boolean(envGoogleClientId),
+    google_client_id: envGoogleClientId,
   })
 
   useEffect(() => {
@@ -146,6 +149,136 @@ export function TurnstileWidget({
     <div>
       <div ref={containerRef} className="min-h-[65px]" />
       {error && <p className="mt-2 text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+    </div>
+  )
+}
+
+
+interface GoogleAccountsId {
+  initialize: (options: {
+    client_id: string
+    callback: (response: { credential?: string }) => void
+  }) => void
+  renderButton: (
+    element: HTMLElement,
+    options: { theme: string; size: string; text: string; shape: string; width: number; locale: string },
+  ) => void
+}
+
+declare global {
+  interface Window {
+    google?: { accounts: { id: GoogleAccountsId } }
+  }
+}
+
+let googleScriptPromise: Promise<void> | null = null
+
+function loadGoogleScript(): Promise<void> {
+  if (window.google?.accounts?.id) return Promise.resolve()
+  if (googleScriptPromise) return googleScriptPromise
+
+  googleScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.defer = true
+    script.onload = () => resolve()
+    script.onerror = () => reject(new Error('Google gagal dimuat.'))
+    document.head.appendChild(script)
+  })
+
+  return googleScriptPromise
+}
+
+/**
+ * Tombol resmi "Masuk dengan Google" (Google Identity Services).
+ * Credential (ID token) diteruskan ke backend untuk diverifikasi;
+ * frontend tidak pernah menyimpan token itu.
+ */
+export function GoogleLoginButton({
+  config,
+  city,
+  onSuccess,
+  onTwoFactorRequired,
+  onError,
+}: {
+  config: SecurityConfig
+  city?: string
+  onSuccess: (user: User) => void
+  onTwoFactorRequired?: () => void
+  onError: (message: string) => void
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const cityRef = useRef(city)
+  cityRef.current = city
+  const callbacksRef = useRef({ onSuccess, onTwoFactorRequired, onError })
+  callbacksRef.current = { onSuccess, onTwoFactorRequired, onError }
+  const clientId = config.google_client_id || envGoogleClientId
+
+  useEffect(() => {
+    if (!clientId || !containerRef.current) return
+    let cancelled = false
+
+    loadGoogleScript()
+      .then(() => {
+        if (cancelled || !containerRef.current || !window.google) return
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: (response) => {
+            if (!response.credential) {
+              callbacksRef.current.onError('Login Google dibatalkan atau gagal.')
+              return
+            }
+            void (async () => {
+              try {
+                const result = await api<{ user: User | null; two_factor_required?: boolean }>('/api/auth/google', {
+                  method: 'POST',
+                  body: jsonBody({
+                    id_token: response.credential,
+                    city: cityRef.current?.trim() || null,
+                  }),
+                })
+                if (result.data.two_factor_required) {
+                  callbacksRef.current.onTwoFactorRequired?.()
+                  return
+                }
+                if (!result.data.user) throw new Error('Login Google gagal.')
+                callbacksRef.current.onSuccess(result.data.user)
+              } catch (err) {
+                callbacksRef.current.onError(err instanceof Error ? err.message : 'Login Google gagal.')
+              }
+            })()
+          },
+        })
+        containerRef.current.innerHTML = ''
+        window.google.accounts.id.renderButton(containerRef.current, {
+          theme: 'outline',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'pill',
+          width: Math.min(containerRef.current.clientWidth || 320, 400),
+          locale: 'id',
+        })
+      })
+      .catch(() => {
+        if (!cancelled) callbacksRef.current.onError('Tombol Google gagal dimuat. Periksa koneksi lalu muat ulang halaman.')
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [clientId])
+
+  if (!clientId) return null
+
+  return (
+    <div>
+      <div className="my-5 flex items-center gap-3 text-xs font-black uppercase tracking-wide text-slate-400">
+        <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
+        atau
+        <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
+      </div>
+      <div ref={containerRef} className="flex min-h-[44px] justify-center [&>div]:w-full" />
     </div>
   )
 }

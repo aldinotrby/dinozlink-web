@@ -7,17 +7,19 @@ import {
   Link2,
   LogOut,
   Moon,
+  MoreHorizontal,
   Settings,
   ShieldCheck,
   Sun,
   WalletCards,
   Landmark,
+  X,
 } from 'lucide-react'
 import { api, jsonBody } from './api'
 import type { User } from './types'
 import { AdminPage } from './adminPage'
-import { TurnstileWidget, useSecurityConfig } from './security'
-import { DashboardPage, LinksPage, SettingsPage, WalletPage, WithdrawalsPage } from './userPages'
+import { GoogleLoginButton, TurnstileWidget, useSecurityConfig } from './security'
+import { CreateLinkForm, DashboardPage, LinksPage, SettingsPage, WalletPage, WithdrawalsPage } from './userPages'
 import {
   Card,
   ErrorBox,
@@ -174,6 +176,17 @@ function LoginPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) => vo
         )}
         <button className={`${primaryButtonClass} w-full`} disabled={saving}>{saving ? 'Mempreds...' : twoFactorRequired ? 'Verifikasi dan masuk' : 'Masuk'}</button>
       </form>
+      {!twoFactorRequired && (
+        <GoogleLoginButton
+          config={securityConfig}
+          onSuccess={(user) => {
+            onLogin(user)
+            navigate(homePath(user), { replace: true })
+          }}
+          onTwoFactorRequired={() => setTwoFactorRequired(true)}
+          onError={setError}
+        />
+      )}
       <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
         Belum punya akun? <Link className="font-extrabold text-cyan-700 dark:text-cyan-300" to="/register">Daftar</Link>
       </p>
@@ -183,7 +196,7 @@ function LoginPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) => vo
 
 function RegisterPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) => void; dark: boolean; toggleTheme: () => void }) {
   const navigate = useNavigate()
-  const [form, setForm] = useState({ name: '', email: '', password: '', password_confirmation: '' })
+  const [form, setForm] = useState({ name: '', email: '', city: '', password: '', password_confirmation: '' })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [turnstileToken, setTurnstileToken] = useState('')
@@ -224,8 +237,24 @@ function RegisterPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) =>
           <input id="register-email" className={inputClass} type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="nama@email.com" />
         </div>
         <div>
+          <label className={labelClass} htmlFor="register-city">Asal domisili / kota</label>
+          <input id="register-city" className={inputClass} autoComplete="address-level2" required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="Contoh: Surabaya" />
+        </div>
+        <div>
           <label className={labelClass} htmlFor="register-password">Kata sandi</label>
-          <input id="register-password" className={inputClass} type="password" autoComplete="new-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Minimal 8 karakter, huruf dan angka" />
+          <input id="register-password" className={inputClass} type="password" autoComplete="new-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Contoh: DinozLink#2026" />
+          <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs font-semibold">
+            {[
+              ['Minimal 8 karakter', form.password.length >= 8],
+              ['1 huruf kapital', /[A-Z]/.test(form.password)],
+              ['1 angka', /[0-9]/.test(form.password)],
+              ['1 simbol (!@#$…)', /[^A-Za-z0-9]/.test(form.password)],
+            ].map(([label, ok]) => (
+              <li key={label as string} className={ok ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-400'}>
+                {ok ? '✓' : '•'} {label as string}
+              </li>
+            ))}
+          </ul>
         </div>
         <div>
           <label className={labelClass} htmlFor="register-confirmation">Ulangi kata sandi</label>
@@ -234,6 +263,15 @@ function RegisterPage({ onLogin, dark, toggleTheme }: { onLogin: (user: User) =>
         <TurnstileWidget config={securityConfig} action="register" onToken={setTurnstileToken} resetKey={turnstileReset} />
         <button className={`${primaryButtonClass} w-full`} disabled={saving}>{saving ? 'Membuat akun...' : 'Daftar sekarang'}</button>
       </form>
+      <GoogleLoginButton
+        config={securityConfig}
+        city={form.city}
+        onSuccess={(user) => {
+          onLogin(user)
+          navigate(homePath(user), { replace: true })
+        }}
+        onError={setError}
+      />
       <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
         Sudah punya akun? <Link className="font-extrabold text-cyan-700 dark:text-cyan-300" to="/login">Masuk</Link>
       </p>
@@ -381,6 +419,8 @@ function AppLayout({
 }) {
   const location = useLocation()
   const navigate = useNavigate()
+  const [showMoreMenu, setShowMoreMenu] = useState(false)
+  const [showCreateLink, setShowCreateLink] = useState(false)
   const isAdmin = user.role === 'admin'
   const notice = (location.state as { notice?: string } | null)?.notice
   // Pemisahan peran tegas: admin hanya Panel Admin + Pengaturan/Keamanan + Keluar.
@@ -467,6 +507,7 @@ function AppLayout({
               </button>
             </div>
           </div>
+          {isAdmin && (
           <nav className="scrollbar-thin flex gap-2 overflow-x-auto px-4 pb-3 lg:hidden">
             {nav.map((item) => {
               const Icon = item.icon
@@ -492,8 +533,9 @@ function AppLayout({
               <LogOut className="h-4 w-4" /> Keluar
             </button>
           </nav>
+          )}
         </header>
-        <main className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
+        <main className={`mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8 lg:py-9 ${isAdmin ? '' : 'pb-32 lg:pb-9'}`}>
           {notice && (
             <div className="mb-6 flex items-start justify-between gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
               <span>{notice}</span>
@@ -514,6 +556,133 @@ function AppLayout({
           {children}
         </main>
       </div>
+
+      {!isAdmin && (
+        <>
+          {/* Navigasi bawah melayang khusus member di mobile: 5 kolom,
+              tengah tombol logo untuk membuat shortlink baru. */}
+          <nav
+            aria-label="Navigasi member"
+            className="fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 items-end rounded-[28px] border border-slate-200/90 bg-white/95 px-1 pb-2 pt-2 shadow-2xl shadow-slate-900/15 backdrop-blur-xl dark:border-white/10 dark:bg-[#07202f]/95 lg:hidden"
+          >
+            {[
+              { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+              { to: '/wallet', label: 'Wallet', icon: WalletCards },
+            ].map((item) => {
+              const Icon = item.icon
+              const active = location.pathname === item.to
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={`flex flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px] font-extrabold ${active ? 'text-cyan-700 dark:text-cyan-300' : 'text-slate-500 dark:text-slate-400'}`}
+                >
+                  <Icon className="h-5 w-5" />
+                  {item.label}
+                </NavLink>
+              )
+            })}
+            <div className="flex flex-col items-center">
+              <button
+                type="button"
+                onClick={() => setShowCreateLink(true)}
+                aria-label="Buat shortlink baru"
+                className="-mt-9 grid h-16 w-16 place-items-center rounded-full border-4 border-white bg-cyan-600 shadow-xl shadow-cyan-600/40 transition active:scale-95 dark:border-[#07202f]"
+              >
+                <img src="/logo-dinozlink.svg" alt="" className="h-11 w-11 rounded-full bg-white object-contain p-0.5" />
+              </button>
+              <span className="mt-1 text-[11px] font-extrabold text-cyan-700 dark:text-cyan-300">Buat link</span>
+            </div>
+            <NavLink
+              to="/withdrawals"
+              className={`flex flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px] font-extrabold ${location.pathname === '/withdrawals' ? 'text-cyan-700 dark:text-cyan-300' : 'text-slate-500 dark:text-slate-400'}`}
+            >
+              <Landmark className="h-5 w-5" />
+              WD
+            </NavLink>
+            <button
+              type="button"
+              onClick={() => setShowMoreMenu(true)}
+              className={`flex flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px] font-extrabold ${['/links', '/settings'].includes(location.pathname) ? 'text-cyan-700 dark:text-cyan-300' : 'text-slate-500 dark:text-slate-400'}`}
+            >
+              <MoreHorizontal className="h-5 w-5" />
+              Lainnya
+            </button>
+          </nav>
+
+          {showMoreMenu && (
+            <div className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm lg:hidden" role="dialog" aria-modal="true" aria-label="Menu lainnya">
+              <button type="button" aria-label="Tutup menu" className="absolute inset-0 h-full w-full cursor-default" onClick={() => setShowMoreMenu(false)} />
+              <div className="absolute inset-x-3 bottom-3 rounded-[28px] border border-slate-200 bg-white p-3 shadow-2xl dark:border-white/10 dark:bg-[#07202f]">
+                <div className="mb-1 flex items-center justify-between px-2 py-1">
+                  <p className="text-sm font-black text-slate-950 dark:text-white">{user.name}</p>
+                  <button type="button" onClick={() => setShowMoreMenu(false)} aria-label="Tutup" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10">
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                {[
+                  { to: '/links', label: 'Shortlink saya', hint: 'Link yang sudah pernah dibuat', icon: Link2 },
+                  { to: '/settings', label: 'Pengaturan', hint: 'Profil, domisili, dan keamanan akun', icon: Settings },
+                ].map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setShowMoreMenu(false)}
+                      className="flex items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-slate-100 dark:hover:bg-white/5"
+                    >
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-cyan-50 text-cyan-700 dark:bg-cyan-400/10 dark:text-cyan-300">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span>
+                        <span className="block text-sm font-extrabold text-slate-950 dark:text-white">{item.label}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">{item.hint}</span>
+                      </span>
+                    </NavLink>
+                  )
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreMenu(false)
+                    void onLogout()
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition hover:bg-red-50 dark:hover:bg-red-400/10"
+                >
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-red-50 text-red-600 dark:bg-red-400/10 dark:text-red-300">
+                    <LogOut className="h-5 w-5" />
+                  </span>
+                  <span className="text-sm font-extrabold text-red-600 dark:text-red-300">Keluar</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {showCreateLink && (
+            <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/55 p-3 backdrop-blur-sm lg:hidden" role="dialog" aria-modal="true" aria-label="Buat shortlink baru">
+              <div className="mx-auto mt-6 w-full max-w-lg rounded-[28px] border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#07202f]">
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-black text-slate-950 dark:text-white">Buat shortlink baru</h2>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Isi URL tujuan, alias boleh dikosongkan.</p>
+                  </div>
+                  <button type="button" onClick={() => setShowCreateLink(false)} aria-label="Tutup formulir" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10">
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                <CreateLinkForm
+                  onCancel={() => setShowCreateLink(false)}
+                  onCreated={() => {
+                    setShowCreateLink(false)
+                    navigate('/links')
+                  }}
+                />
+              </div>
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }

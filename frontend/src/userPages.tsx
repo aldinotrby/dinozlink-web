@@ -210,6 +210,80 @@ const emptyLinkForm: LinkFormState = {
   expires_at: '',
 }
 
+
+/**
+ * Formulir buat shortlink baru, dipakai tombol tengah navigasi bawah
+ * mobile. Menu Shortlink sendiri khusus daftar link yang sudah dibuat.
+ */
+export function CreateLinkForm({ onCreated, onCancel }: { onCreated: () => void; onCancel: () => void }) {
+  const [form, setForm] = useState<LinkFormState>(emptyLinkForm)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    try {
+      await api('/api/shortlinks', {
+        method: 'POST',
+        body: jsonBody({
+          destination_url: form.destination_url.trim(),
+          alias: form.alias.trim() || null,
+          title: form.title.trim() || null,
+          notes: form.notes.trim() || null,
+          status: form.status,
+          expires_at: form.expires_at ? new Date(form.expires_at).toISOString() : null,
+        }),
+      })
+      onCreated()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Shortlink gagal dibuat.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form className="grid gap-4" onSubmit={submit}>
+      {error && <ErrorBox message={error} />}
+      <div>
+        <label className={labelClass} htmlFor="create-destination">URL tujuan</label>
+        <input id="create-destination" className={inputClass} required type="url" autoFocus value={form.destination_url} onChange={(e) => setForm({ ...form, destination_url: e.target.value })} placeholder="https://example.com/artikel" />
+      </div>
+      <div>
+        <label className={labelClass} htmlFor="create-alias">Alias khusus (opsional)</label>
+        <input id="create-alias" className={inputClass} value={form.alias} onChange={(e) => setForm({ ...form, alias: e.target.value })} placeholder="promo-januari" pattern="[A-Za-z0-9][A-Za-z0-9_-]*" />
+      </div>
+      <div>
+        <label className={labelClass} htmlFor="create-title">Judul</label>
+        <input id="create-title" className={inputClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Judul internal" />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className={labelClass} htmlFor="create-status">Status</label>
+          <select id="create-status" className={inputClass} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as LinkFormState['status'] })}>
+            <option value="active">Aktif</option>
+            <option value="disabled">Nonaktif</option>
+          </select>
+        </div>
+        <div>
+          <label className={labelClass} htmlFor="create-expires">Kedaluwarsa</label>
+          <input id="create-expires" className={inputClass} type="datetime-local" value={form.expires_at} onChange={(e) => setForm({ ...form, expires_at: e.target.value })} />
+        </div>
+      </div>
+      <div>
+        <label className={labelClass} htmlFor="create-notes">Catatan internal</label>
+        <textarea id="create-notes" className={inputClass} rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Catatan hanya terlihat oleh Anda" />
+      </div>
+      <div className="flex gap-3">
+        <button className={`${primaryButtonClass} flex-1`} disabled={saving}>{saving ? 'Membuat...' : 'Buat shortlink'}</button>
+        <button type="button" className={secondaryButtonClass} onClick={onCancel}>Batal</button>
+      </div>
+    </form>
+  )
+}
+
 export function LinksPage() {
   const [search, setSearch] = useState('')
   const [form, setForm] = useState<LinkFormState>(emptyLinkForm)
@@ -675,6 +749,7 @@ export function WithdrawalsPage() {
 export function SettingsPage({ user, onUserChange }: { user: User; onUserChange: (user: User) => void }) {
   const [form, setForm] = useState({
     name: user.name,
+    city: user.city ?? '',
     timezone: user.timezone,
     locale: user.locale,
     current_password: '',
@@ -692,6 +767,7 @@ export function SettingsPage({ user, onUserChange }: { user: User; onUserChange:
     setMessage('')
     const payload: Record<string, string> = {
       name: form.name,
+      city: form.city,
       timezone: form.timezone,
       locale: form.locale,
     }
@@ -729,6 +805,10 @@ export function SettingsPage({ user, onUserChange }: { user: User; onUserChange:
           <div>
             <label className={labelClass} htmlFor="profile-email">Email</label>
             <input id="profile-email" className={inputClass} value={user.email} disabled />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="profile-city">Asal domisili / kota</label>
+            <input id="profile-city" className={inputClass} autoComplete="address-level2" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="Contoh: Surabaya" />
           </div>
           <div>
             <label className={labelClass} htmlFor="profile-timezone">Zona waktu</label>

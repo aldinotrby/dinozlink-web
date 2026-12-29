@@ -26,7 +26,7 @@ dinozlink-web/
 
 ### Publisher
 
-- Register, login, logout, profil, ganti kata sandi, verifikasi email, dan reset kata sandi via email.
+- Register (kata sandi minimal 8 karakter + huruf kapital + angka + simbol, wajib asal domisili/kota), login email atau Google, logout, profil, ganti kata sandi, verifikasi email, dan reset kata sandi via email.
 - 2FA TOTP khusus admin dengan recovery code sekali pakai.
 - Cloudflare Turnstile opsional untuk register/login/forgot-password bila site key dan secret key dikonfigurasi.
 - Buat/edit/hapus shortlink, alias khusus, judul, catatan, status, dan masa berlaku.
@@ -270,6 +270,7 @@ Test backend mencakup auth session, verifikasi email, reset kata sandi, 2FA admi
 | `DINOZLINK_REQUIRE_ADMIN_2FA` | Wajibkan 2FA untuk panel admin; aktifkan setelah admin enroll |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Kunci Cloudflare Turnstile backend; secret kosong berarti tidak diwajibkan |
 | `VITE_TURNSTILE_SITE_KEY` | Site key publik untuk widget frontend |
+| `GOOGLE_CLIENT_ID`, `VITE_GOOGLE_CLIENT_ID` | OAuth Client ID (Web) login Google; kosong = tombol Google disembunyikan |
 
 ## Batasan MVP
 
@@ -291,6 +292,7 @@ frontend sebagai `feature/frontend-*`, dan perubahan API + UI sebagai
 ## Dokumentasi lanjutan
 
 - [Validasi monetisasi dan ekonomi CPM](docs/MONETIZATION_VALIDATION.md) — shortlist jaringan/sponsor, risiko, model break-even, dan urutan uji. Belum ada akun jaringan yang didaftarkan.
+- [Login Google](docs/GOOGLE_LOGIN.md) — langkah membuat OAuth Client ID dan mengaktifkan tombol Masuk dengan Google.
 - [Keamanan akun v1.1](docs/ACCOUNT_SECURITY.md) — verifikasi email, reset kata sandi, 2FA admin, Turnstile, SMTP, dan urutan aktivasi enforcement.
 - [CI dan branch protection](docs/CI_BRANCH_PROTECTION.md) — workflow GitHub Actions dan rekomendasi setting solo developer.
 - [Runbook deployment VPS dual-domain](docs/deployment/README.md) — Nginx/PHP-FPM/MySQL/HTTPS/backup/rollback; belum ada domain/VPS yang dibeli atau server yang di-deploy.
