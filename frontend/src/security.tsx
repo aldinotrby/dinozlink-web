@@ -278,7 +278,7 @@ export function GoogleLoginButton({
         atau
         <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
       </div>
-      <div ref={containerRef} className="flex min-h-[44px] justify-center [&>div]:w-full" />
+      <div ref={containerRef} className="flex min-h-[44px] w-full justify-center [&>div]:mx-auto" />
     </div>
   )
 }
