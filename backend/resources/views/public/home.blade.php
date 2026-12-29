@@ -132,6 +132,92 @@
     </div>
 </section>
 
+{{-- ================= TUTORIAL BUAT LINK ================= --}}
+<section class="wrap section" id="tutorial">
+    <div class="section-head reveal">
+        <span class="eyebrow">Tutorial</span>
+        <h2>Cara membuat link, <span class="accent">langkah demi langkah.</span></h2>
+        <p class="lead">Dari daftar sampai tautan siap dibagikan, cukup ikuti enam langkah ini. Contoh tampilannya ada di samping.</p>
+    </div>
+    <div class="tutorial">
+        <ol class="tut-steps">
+            <li class="tut-step reveal">
+                <span class="n">1</span>
+                <div>
+                    <h3>Daftar atau masuk</h3>
+                    <p>Buat akun publisher dengan email dan kata sandi kuat (minimal 8 karakter, huruf kapital, angka, dan simbol) plus asal domisili/kota, atau langsung masuk memakai akun Google.</p>
+                </div>
+            </li>
+            <li class="tut-step reveal">
+                <span class="n">2</span>
+                <div>
+                    <h3>Tekan tombol buat link</h3>
+                    <p>Di HP, tekan <strong>tombol logo DinozLink di tengah navigasi bawah</strong>. Di desktop, buka menu <strong>Shortlink</strong> lalu klik <strong>Shortlink baru</strong>. Formulir buat link akan muncul.</p>
+                </div>
+            </li>
+            <li class="tut-step reveal">
+                <span class="n">3</span>
+                <div>
+                    <h3>Isi URL tujuan</h3>
+                    <p>Tempel alamat asli yang ingin dibagikan, contoh <code>https://blog-anda.com/artikel</code>. URL harus diawali <code>http://</code> atau <code>https://</code> dan tidak boleh mengarah ke DinozLink sendiri atau jaringan privat.</p>
+                </div>
+            </li>
+            <li class="tut-step reveal">
+                <span class="n">4</span>
+                <div>
+                    <h3>Atur alias dan detail (opsional)</h3>
+                    <p>Isi <strong>alias khusus</strong> agar tautan mudah diingat, misalnya <code>promo-januari</code>. Tambahkan judul, catatan internal, status aktif/nonaktif, dan tanggal kedaluwarsa bila perlu. Alias kosong akan dibuatkan kode acak.</p>
+                </div>
+            </li>
+            <li class="tut-step reveal">
+                <span class="n">5</span>
+                <div>
+                    <h3>Klik Buat shortlink, lalu salin</h3>
+                    <p>Tekan <strong>Buat shortlink</strong>. Tautan pendek Anda langsung jadi di menu <strong>Shortlink saya</strong> — salin dengan tombol <strong>Salin</strong>, atau unduh <strong>QR code</strong>-nya untuk poster dan materi offline.</p>
+                </div>
+            </li>
+            <li class="tut-step reveal">
+                <span class="n">6</span>
+                <div>
+                    <h3>Bagikan dan pantau hasilnya</h3>
+                    <p>Sebarkan tautan ke blog, media sosial, dan komunitas. Pengunjung melewati halaman perantara lalu sampai ke tujuan; satu pengunjung dihitung satu klik terhitung per link per 24 jam, dan earning masuk saldo pending setelah rekonsiliasi pendapatan, biasanya H+1.</p>
+                </div>
+            </li>
+        </ol>
+        <div class="tut-phone reveal d1" role="img" aria-label="Contoh formulir buat shortlink DinozLink yang sudah terisi">
+            <h3>Buat shortlink baru</h3>
+            <p class="sub">Contoh formulir yang muncul saat tombol tengah ditekan.</p>
+            <div class="tut-field">
+                <label>URL tujuan</label>
+                <div class="tut-input filled">https://blog-anda.com/artikel-promo</div>
+            </div>
+            <div class="tut-field">
+                <label>Alias khusus (opsional)</label>
+                <div class="tut-input filled">promo-januari</div>
+            </div>
+            <div class="tut-field">
+                <label>Judul</label>
+                <div class="tut-input filled">Promo Januari</div>
+            </div>
+            <span class="btn" style="width:100%">Buat shortlink</span>
+            <div class="tut-result">
+                <span class="short">go.dinozlink.com/promo-januari</span>
+                <span class="copy">Salin</span>
+            </div>
+            <div class="tut-nav" aria-hidden="true">
+                <span>Dashboard</span>
+                <span>Wallet</span>
+                <span class="center"><img src="{{ asset('images/logo-dinozlink.svg') }}" alt="">Buat link</span>
+                <span>WD</span>
+                <span>Lainnya</span>
+            </div>
+        </div>
+    </div>
+    <div class="actions reveal" style="justify-content:center">
+        <a class="btn" href="{{ $frontendUrl }}/register">Mulai buat link pertama Anda</a>
+    </div>
+</section>
+
 {{-- ================= FITUR ================= --}}
 <section class="wrap section" id="fitur">
     <div class="section-head reveal">

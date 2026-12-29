@@ -863,3 +863,236 @@ export function SettingsPage({ user, onUserChange }: { user: User; onUserChange:
     </>
   )
 }
+
+/**
+ * Persyaratan & aturan member dalam satu bacaan lengkap: yang
+ * dibolehkan, yang dilarang, aturan klik/earning, withdrawal, dan
+ * sanksi. Diakses dari menu Lainnya (mobile) dan sidebar (desktop).
+ */
+export function RulesPage() {
+  const sections: Array<{
+    id: string
+    title: string
+    intro?: string
+    allowed?: string[]
+    forbidden?: string[]
+    notes?: string[]
+  }> = [
+    {
+      id: 'akun',
+      title: '1. Akun member',
+      intro: 'Satu orang hanya boleh memiliki satu akun member. Data yang Anda daftarkan adalah tanggung jawab Anda.',
+      allowed: [
+        'Mendaftar dengan email aktif milik sendiri atau akun Google milik sendiri.',
+        'Mengisi nama dan asal domisili/kota yang benar, dan memperbaruinya di Pengaturan bila berubah.',
+        'Memakai kata sandi kuat (minimal 8 karakter, huruf kapital, angka, simbol) dan menjaga kerahasiaannya.',
+        'Menghubungi admin bila akun terindikasi diambil alih orang lain.',
+      ],
+      forbidden: [
+        'Membuat banyak akun untuk diri sendiri, termasuk memakai email/Google berbeda untuk mengakali aturan.',
+        'Memakai data orang lain, email palsu, atau domisili fiktif.',
+        'Berbagi akun, menjual akun, atau meminjamkan akun ke orang lain.',
+        'Mendaftar ulang untuk menghindari penangguhan akun sebelumnya.',
+      ],
+    },
+    {
+      id: 'konten',
+      title: '2. Konten dan URL tujuan',
+      intro: 'Shortlink hanya boleh mengarah ke halaman yang sah dan sesuai dengan yang dijanjikan ke pengunjung.',
+      allowed: [
+        'Artikel blog, video, file unduhan sah, halaman produk, portofolio, dan konten komunitas yang legal.',
+        'Membagikan tautan di blog, media sosial, grup/komunitas, dan kanal milik sendiri atau yang mengizinkan.',
+        'Memakai alias khusus yang sopan dan tidak menyesatkan, judul, catatan internal, QR code, dan masa berlaku.',
+        'Mengedit, menonaktifkan, atau menghapus shortlink milik sendiri kapan saja.',
+      ],
+      forbidden: [
+        'Phishing, malware, virus, halaman login palsu, dan segala bentuk penipuan.',
+        'Perjudian ilegal, pornografi, konten dewasa, obat terlarang, senjata, dan konten lain yang melanggar hukum Indonesia.',
+        'Pelanggaran hak cipta: film, musik, software, ebook, atau aset bajakan.',
+        'Spam: menyebar tautan massal tanpa izin, komentar spam, pesan berantai, dan clickbait yang menipu isi tujuan.',
+        'URL tujuan yang menipu pengunjung, misalnya menjanjikan hadiah/uang tetapi mengarah ke halaman lain.',
+        'Shortlink berantai: mengarahkan ke shortlink DinozLink lain, URL shortener lain untuk menumpuk iklan, atau redirect berputar.',
+        'Alias yang menyerupai merek, instansi, atau orang lain untuk menipu (mis. nama bank, pemerintah, marketplace).',
+        'Halaman tujuan berisi pop-up/popunder paksa, auto-download, mining, atau script berbahaya.',
+      ],
+    },
+    {
+      id: 'trafik',
+      title: '3. Trafik dan klik',
+      intro: 'Earning hanya berasal dari pengunjung asli yang sukarela membuka tautan Anda. Satu pengunjung dihitung satu klik terhitung per link per 24 jam.',
+      allowed: [
+        'Pengunjung asli dari audiens Anda yang membuka tautan dan menyelesaikan halaman perantara.',
+        'Promosi wajar di kanal sendiri: artikel, bio media sosial, deskripsi video, grup yang mengizinkan.',
+        'Melihat statistik kunjungan mentah, kandidat, valid, dan tidak valid untuk mengevaluasi promosi.',
+      ],
+      forbidden: [
+        'Klik sendiri (self-click), termasuk memakai perangkat, jaringan, atau akun lain yang Anda kendalikan.',
+        'Meminta, menyuruh, atau membayar orang lain untuk mengklik tautan Anda (click farm, grup saling klik, jasa klik).',
+        'Bot, script otomatis, emulator, headless browser, dan trafik otomatis dalam bentuk apa pun.',
+        'Mengakali deduplikasi 24 jam: VPN/proxy untuk klik berulang, hapus cookie, ganti browser/perangkat, atau IP palsu.',
+        'Insentif menyesatkan, misalnya "klik untuk dapat hadiah" padahal tidak ada hadiahnya.',
+        'Memasang tautan tersembunyi, iframe tak terlihat, auto-redirect, atau memaksa pengunjung melewati perantara tanpa sadar.',
+        'Memalsukan referrer, User-Agent, atau sinyal perangkat untuk terlihat seperti pengunjung berbeda.',
+      ],
+      notes: [
+        'Sistem mengenali pengunjung berlapis (IP, cookie perangkat, fingerprint perangkat). Klik duplikat, bot, dan self-click otomatis dicatat tidak valid dan tidak menghasilkan earning, walau pengunjung tetap diarahkan ke tujuan.',
+      ],
+    },
+    {
+      id: 'earning',
+      title: '4. Klik terhitung dan earning',
+      intro: 'Tidak semua kunjungan menjadi uang. Pahami alurnya agar tidak salah berharap.',
+      notes: [
+        'Kunjungan mentah: semua pembukaan shortlink, termasuk bot dan klik berulang.',
+        'Klik kandidat: pengunjung asli yang menyelesaikan seluruh halaman perantara dan lolos anti-fraud. Ini belum uang.',
+        'Klik valid dan earning lahir setelah pendapatan iklan benar-benar masuk dan direkonsiliasi, biasanya H+1 mengikuti laporan penyedia iklan.',
+        'Rata-rata pendapatan per klik di bawah ambang minimum membuat kandidat ditolak; kredit earning dibatasi sebagian dari pendapatan per klik agar pool tidak minus.',
+        'Tarif/CPM contoh yang ditampilkan bukan janji penghasilan. Penghasilan akhir mengikuti pendapatan iklan nyata.',
+        'Earning dari klik yang terbukti curang dapat dibatalkan, termasuk yang sudah masuk saldo pending.',
+      ],
+    },
+    {
+      id: 'withdrawal',
+      title: '5. Saldo dan withdrawal',
+      allowed: [
+        'Menarik saldo tersedia yang sudah terkonfirmasi ke bank atau e-wallet milik sendiri.',
+        'Memantau status pengajuan: pending, dibayar, ditolak, atau dikembalikan.',
+        'Membatalkan pengajuan yang masih pending; dana reservasi kembali ke saldo tersedia.',
+      ],
+      forbidden: [
+        'Menarik ke rekening/e-wallet orang lain atau memakai data pembayaran palsu.',
+        'Mengajukan withdrawal dari saldo hasil kecurangan, akun ganda, atau trafik tidak valid.',
+        'Memanipulasi saldo, ledger, atau celah sistem untuk menambah dana.',
+      ],
+      notes: [
+        'Withdrawal diproses manual oleh admin setelah pemeriksaan. Minimum penarikan dan biaya mengikuti ketentuan yang tampil di halaman Withdrawal.',
+        'Saat pengajuan dibuat, dana direservasi agar tidak dapat ditarik dua kali. Pengajuan ditolak/gagal membuat dana kembali ke saldo tersedia.',
+      ],
+    },
+    {
+      id: 'sanksi',
+      title: '6. Moderasi dan sanksi',
+      intro: 'Admin berhak meninjau tautan, trafik, dan earning member. Sanksi diberikan bertahap sesuai berat pelanggaran.',
+      notes: [
+        'Tautan yang melanggar dapat dinonaktifkan tanpa pemberitahuan terlebih dahulu bila membahayakan pengunjung.',
+        'Klik dan earning tidak valid dapat dibatalkan, dan konfirmasi earning dapat ditahan untuk peninjauan.',
+        'Akun dapat ditangguhkan sementara atau permanen, dan saldo dari kecurangan dapat hangus.',
+        'Pelanggaran hukum dapat dilaporkan ke pihak berwenang beserta data yang relevan.',
+        'Bila merasa terkena keputusan otomatis yang keliru, hubungi admin melalui kontak resmi dan sertakan bukti; keputusan peninjauan admin bersifat final.',
+        'Pengunjung dapat melaporkan tautan berbahaya melalui menu Laporkan link di landing page.',
+      ],
+    },
+    {
+      id: 'privasi',
+      title: '7. Data dan privasi',
+      notes: [
+        'DinozLink menyimpan data akun, domisili/kota, shortlink, statistik kunjungan, earning, wallet, dan withdrawal untuk menjalankan layanan.',
+        'IP pengunjung tidak disimpan mentah di tabel event; yang disimpan hash untuk deduplikasi dan anti-fraud.',
+        'Data rekening/e-wallet withdrawal disimpan terenkripsi dan hanya dipakai untuk payout manual.',
+        'Jangan membagikan kata sandi, kode verifikasi, atau akses akun ke siapa pun, termasuk yang mengaku admin.',
+      ],
+    },
+    {
+      id: 'perubahan',
+      title: '8. Perubahan aturan',
+      notes: [
+        'Aturan ini dapat diperbarui mengikuti kebijakan jaringan iklan dan hukum yang berlaku.',
+        'Perubahan penting diumumkan melalui dashboard atau landing page. Melanjutkan memakai DinozLink berarti menyetujui aturan terbaru.',
+        'Bila ada aturan yang belum jelas, tanyakan ke admin sebelum melakukannya — ketidaktahuan tidak membatalkan sanksi.',
+      ],
+    },
+  ]
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Persyaratan member"
+        title="Aturan main DinozLink"
+        description="Satu bacaan lengkap tentang yang dibolehkan dan yang dilarang di DinozLink. Baca sampai selesai agar akun, tautan, dan earning Anda aman."
+      />
+      <Card className="mb-5 border-cyan-200 dark:border-cyan-400/20">
+        <p className="text-sm font-semibold leading-7 text-slate-700 dark:text-slate-200">
+          Ringkasnya: bagikan tautan sah ke pengunjung asli, jangan klik sendiri, jangan pakai bot/VPN untuk
+          mengakali hitungan, dan jangan arahkan tautan ke konten terlarang. Satu pengunjung dihitung satu klik
+          terhitung per link per 24 jam; earning lahir dari pendapatan iklan nyata setelah rekonsiliasi, bukan
+          dari jumlah klik semata.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {sections.map((section) => (
+            <a
+              key={section.id}
+              href={`#aturan-${section.id}`}
+              className="rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-slate-700 transition hover:border-cyan-400 hover:text-cyan-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:text-cyan-300"
+            >
+              {section.title}
+            </a>
+          ))}
+        </div>
+      </Card>
+
+      <div className="grid gap-5">
+        {sections.map((section) => (
+          <Card key={section.id} className="scroll-mt-28" >
+            <div id={`aturan-${section.id}`} className="scroll-mt-28">
+              <h2 className="text-xl font-black text-slate-950 dark:text-white">{section.title}</h2>
+              {section.intro && (
+                <p className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">{section.intro}</p>
+              )}
+              {(section.allowed || section.forbidden) && (
+                <div className="mt-5 grid gap-5 md:grid-cols-2">
+                  {section.allowed && (
+                    <div className="rounded-3xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-400/20 dark:bg-emerald-400/5">
+                      <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                        <Check className="h-4 w-4" /> Dibolehkan
+                      </h3>
+                      <ul className="mt-3 grid gap-2.5 text-sm leading-6 text-slate-700 dark:text-slate-200">
+                        {section.allowed.map((item) => (
+                          <li key={item} className="flex gap-2">
+                            <Check className="mt-1 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-300" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {section.forbidden && (
+                    <div className="rounded-3xl border border-red-200 bg-red-50/70 p-4 dark:border-red-400/20 dark:bg-red-400/5">
+                      <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-red-700 dark:text-red-300">
+                        <X className="h-4 w-4" /> Dilarang
+                      </h3>
+                      <ul className="mt-3 grid gap-2.5 text-sm leading-6 text-slate-700 dark:text-slate-200">
+                        {section.forbidden.map((item) => (
+                          <li key={item} className="flex gap-2">
+                            <X className="mt-1 h-4 w-4 shrink-0 text-red-600 dark:text-red-300" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+              {section.notes && (
+                <ul className="mt-4 grid gap-2.5 text-sm leading-7 text-slate-600 dark:text-slate-300">
+                  {section.notes.map((item) => (
+                    <li key={item} className="flex gap-2">
+                      <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-500" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      <Card className="mt-5 border-cyan-200 text-center dark:border-cyan-400/20">
+        <p className="text-sm font-semibold leading-7 text-slate-700 dark:text-slate-200">
+          Dengan membuat shortlink di DinozLink, Anda menyatakan sudah membaca dan menyetujui seluruh aturan di
+          atas. Ragu apakah sesuatu dibolehkan? Tanyakan dulu ke admin sebelum melakukannya.
+        </p>
+      </Card>
+    </>
+  )
+}

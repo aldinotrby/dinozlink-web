@@ -8,6 +8,7 @@ import {
   LogOut,
   Moon,
   MoreHorizontal,
+  ScrollText,
   Settings,
   ShieldCheck,
   Sun,
@@ -19,7 +20,7 @@ import { api, jsonBody } from './api'
 import type { User } from './types'
 import { AdminPage } from './adminPage'
 import { GoogleLoginButton, TurnstileWidget, useSecurityConfig } from './security'
-import { CreateLinkForm, DashboardPage, LinksPage, SettingsPage, WalletPage, WithdrawalsPage } from './userPages'
+import { CreateLinkForm, DashboardPage, LinksPage, RulesPage, SettingsPage, WalletPage, WithdrawalsPage } from './userPages'
 import {
   Card,
   ErrorBox,
@@ -434,6 +435,7 @@ function AppLayout({
         { to: '/links', label: 'Shortlink', icon: Link2 },
         { to: '/wallet', label: 'Wallet', icon: WalletCards },
         { to: '/withdrawals', label: 'Withdrawal', icon: Landmark },
+        { to: '/rules', label: 'Persyaratan & Aturan', icon: ScrollText },
         { to: '/settings', label: 'Pengaturan', icon: Settings },
       ]
 
@@ -603,7 +605,7 @@ function AppLayout({
             <button
               type="button"
               onClick={() => setShowMoreMenu(true)}
-              className={`flex flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px] font-extrabold ${['/links', '/settings'].includes(location.pathname) ? 'text-cyan-700 dark:text-cyan-300' : 'text-slate-500 dark:text-slate-400'}`}
+              className={`flex flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px] font-extrabold ${['/links', '/rules', '/settings'].includes(location.pathname) ? 'text-cyan-700 dark:text-cyan-300' : 'text-slate-500 dark:text-slate-400'}`}
             >
               <MoreHorizontal className="h-5 w-5" />
               Lainnya
@@ -622,6 +624,7 @@ function AppLayout({
                 </div>
                 {[
                   { to: '/links', label: 'Shortlink saya', hint: 'Link yang sudah pernah dibuat', icon: Link2 },
+                  { to: '/rules', label: 'Persyaratan & Aturan', hint: 'Yang dibolehkan dan dilarang, baca lengkap', icon: ScrollText },
                   { to: '/settings', label: 'Pengaturan', hint: 'Profil, domisili, dan keamanan akun', icon: Settings },
                 ].map((item) => {
                   const Icon = item.icon
@@ -752,6 +755,7 @@ export default function App() {
                     <Route path="links" element={<Navigate to="/admin" replace state={{ notice: ADMIN_ONLY_NOTICE }} />} />
                     <Route path="wallet" element={<Navigate to="/admin" replace state={{ notice: ADMIN_ONLY_NOTICE }} />} />
                     <Route path="withdrawals" element={<Navigate to="/admin" replace state={{ notice: ADMIN_ONLY_NOTICE }} />} />
+                    <Route path="rules" element={<Navigate to="/admin" replace state={{ notice: ADMIN_ONLY_NOTICE }} />} />
                     <Route path="admin" element={<AdminPage />} />
                   </>
                 ) : (
@@ -760,6 +764,7 @@ export default function App() {
                     <Route path="links" element={<LinksPage />} />
                     <Route path="wallet" element={<WalletPage />} />
                     <Route path="withdrawals" element={<WithdrawalsPage />} />
+                    <Route path="rules" element={<RulesPage />} />
                     <Route
                       path="admin"
                       element={<Navigate to="/dashboard" replace state={{ notice: 'Panel admin hanya untuk akun admin platform.' }} />}

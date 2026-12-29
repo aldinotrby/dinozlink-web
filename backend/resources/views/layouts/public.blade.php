@@ -188,6 +188,29 @@
         .step .step-icon{position:absolute;right:20px;top:20px;color:var(--teal);opacity:.9}
         .step .step-icon svg{width:26px;height:26px}
 
+
+        /* ---------- Tutorial buat link ---------- */
+        .tutorial{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:start}
+        .tut-steps{display:grid;gap:14px;margin:0;padding:0;list-style:none;counter-reset:tut}
+        .tut-step{display:flex;gap:16px;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-sm);padding:18px 20px}
+        .tut-step .n{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--teal);color:#fff;font-weight:900;font-size:16px;box-shadow:0 10px 22px rgba(14,143,168,.35)}
+        .tut-step h3{margin:2px 0 5px;font-size:16.5px}
+        .tut-step p{margin:0;color:var(--muted);line-height:1.65;font-size:14.5px}
+        .tut-step code{background:var(--sky-soft);border:1px solid var(--line);border-radius:7px;padding:1px 7px;font-size:13px;font-weight:700;color:var(--teal-deep)}
+        .tut-phone{position:sticky;top:96px;background:#fff;border:1.5px solid rgba(14,143,168,.28);border-radius:30px;box-shadow:0 34px 80px rgba(11,42,63,.16);padding:22px}
+        .tut-phone h3{margin:0 0 4px;font-size:18px}
+        .tut-phone .sub{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.6}
+        .tut-field{margin-bottom:12px}
+        .tut-field label{display:block;font-size:12px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+        .tut-input{border:1.5px solid var(--line);border-radius:14px;padding:11px 14px;font-size:14px;font-weight:650;color:var(--ink-soft);background:#fbfdff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .tut-input.filled{border-color:rgba(31,182,224,.65);color:var(--navy)}
+        .tut-result{display:flex;align-items:center;gap:10px;background:#e8f7ee;border:1.5px dashed rgba(22,163,74,.5);border-radius:16px;padding:12px 14px;margin-top:16px}
+        .tut-result .short{font-weight:900;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .tut-result .copy{margin-left:auto;flex:none;font-size:12px;font-weight:800;color:#fff;background:var(--green,#16a34a);border-radius:999px;padding:7px 13px}
+        .tut-nav{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;text-align:center;margin-top:20px;border:1px solid var(--line);border-radius:24px;padding:10px 4px 8px;background:#fbfdff;font-size:10.5px;font-weight:800;color:var(--muted)}
+        .tut-nav .center{color:var(--teal-deep)}
+        .tut-nav .center img{width:52px;height:52px;border-radius:50%;background:#fff;border:4px solid var(--cyan);object-fit:contain;padding:3px;margin:-30px auto 2px;display:block;box-shadow:0 14px 28px rgba(14,143,168,.35)}
+
         /* ---------- Dashboard preview ---------- */
         .preview{display:grid;grid-template-columns:.92fr 1.08fr;gap:48px;align-items:center}
         .preview .mock{animation:none}
@@ -298,7 +321,8 @@
             .links>a:not(.btn){display:none}
             .nav-menu{display:block}
             .hero{grid-template-columns:1fr;gap:64px;padding-top:48px}
-            .preview,.security{grid-template-columns:1fr;gap:44px}
+            .preview,.security,.tutorial{grid-template-columns:1fr;gap:44px}
+            .tut-phone{position:static}
             .calc{grid-template-columns:1fr}
             .grid-4{grid-template-columns:repeat(2,1fr)}
             .trust{grid-template-columns:repeat(2,1fr)}
@@ -373,6 +397,7 @@
         </a>
         <nav class="links" aria-label="Navigasi utama">
             <a href="{{ route('home') }}#cara-kerja">Cara kerja</a>
+            <a href="{{ route('home') }}#tutorial">Tutorial</a>
             <a href="{{ route('home') }}#fitur">Fitur</a>
             <a href="{{ route('home') }}#tarif">Tarif &amp; pembayaran</a>
             <a href="{{ route('home') }}#keamanan">Keamanan</a>
@@ -386,6 +411,7 @@
                 </summary>
                 <div class="menu-panel">
                     <a href="{{ route('home') }}#cara-kerja">Cara kerja</a>
+                    <a href="{{ route('home') }}#tutorial">Tutorial buat link</a>
                     <a href="{{ route('home') }}#fitur">Fitur</a>
                     <a href="{{ route('home') }}#tarif">Tarif &amp; pembayaran</a>
                     <a href="{{ route('home') }}#keamanan">Keamanan</a>
