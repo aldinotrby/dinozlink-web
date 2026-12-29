@@ -11,7 +11,8 @@ class ShortlinkEvent extends Model
 
     protected $fillable = [
         'shortlink_id', 'user_id', 'monetization_session_id', 'status', 'reason',
-        'visitor_hash', 'referrer_domain', 'device_type', 'browser',
+        'visitor_hash', 'ip_hash', 'ip_prefix_hash', 'device_hash', 'fingerprint_hash',
+        'referrer_domain', 'device_type', 'browser',
         'operating_system', 'country_code',
     ];
 

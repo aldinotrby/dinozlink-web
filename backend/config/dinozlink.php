@@ -13,6 +13,13 @@ return [
         // bukan client secret; lihat docs/GOOGLE_LOGIN.md.
         'client_id' => env('GOOGLE_CLIENT_ID'),
     ],
+    'anticheat' => [
+        // Batas kecepatan klik terhitung (kandidat) per identitas
+        // pengunjung. Di atas batas ini klik ditandai tidak valid
+        // walau linknya berbeda-beda (pola click farming).
+        'max_candidates_per_hour' => (int) env('DINOZLINK_MAX_CANDIDATES_PER_HOUR', 60),
+        'max_candidates_per_publisher_per_day' => (int) env('DINOZLINK_MAX_CANDIDATES_PER_PUBLISHER_PER_DAY', 30),
+    ],
     'security' => [
         // Enforcement is deliberately opt-in. Keep false locally until SMTP
         // works and existing accounts have had a chance to verify.

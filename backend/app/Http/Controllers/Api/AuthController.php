@@ -8,6 +8,7 @@ use App\Services\Presenter;
 use App\Services\SecurityAuditLogger;
 use App\Services\TotpService;
 use App\Services\TurnstileService;
+use App\Services\VisitorIdentityService;
 use App\Services\WalletService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
@@ -31,6 +32,7 @@ class AuthController extends Controller
         private readonly TurnstileService $turnstile,
         private readonly TotpService $totp,
         private readonly SecurityAuditLogger $audit,
+        private readonly VisitorIdentityService $identity,
     ) {}
 
     public function securityConfig(): JsonResponse
@@ -75,7 +77,7 @@ class AuthController extends Controller
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
 
-        return response()->json([
+        $response = response()->json([
             'success' => true,
             'data' => [
                 'user' => Presenter::user($user),
@@ -86,6 +88,8 @@ class AuthController extends Controller
                 ? 'Akun berhasil dibuat. Email verifikasi telah dikirim.'
                 : 'Akun berhasil dibuat. Email verifikasi belum dapat dikirim; coba kirim ulang dari Pengaturan.',
         ], 201);
+
+        return $this->withDeviceCookie($request, $user, $response);
     }
 
     public function login(Request $request): JsonResponse
@@ -613,11 +617,35 @@ class AuthController extends Controller
         $request->session()->regenerate();
         $this->wallets->ensureWallet($user);
 
-        return response()->json([
+        $response = response()->json([
             'success' => true,
             'data' => ['user' => Presenter::user($user)],
             'message' => 'Berhasil masuk.',
         ]);
+
+        return $this->withDeviceCookie($request, $user, $response);
+    }
+
+    /**
+     * Tanam cookie perangkat bila belum ada dan catat hash perangkat
+     * terakhir pemilik akun login. Dipakai anti-fraud untuk menolak
+     * self-click dari perangkat pemilik walau ia sudah logout.
+     */
+    private function withDeviceCookie(Request $request, User $user, JsonResponse $response): JsonResponse
+    {
+        $cookie = $this->identity->deviceCookie($request);
+        $deviceHash = $cookie
+            ? $this->identity->hash('device|'.$cookie->getValue())
+            : $this->identity->deviceHash($request);
+
+        if ($deviceHash && $user->last_login_device_hash !== $deviceHash) {
+            $user->forceFill(['last_login_device_hash' => $deviceHash])->save();
+        }
+        if ($cookie) {
+            $response->headers->setCookie($cookie);
+        }
+
+        return $response;
     }
 
     private function sendVerification(User $user): bool

@@ -234,7 +234,7 @@ class DinozLinkMvpTest extends TestCase
         $this->assertDatabaseHas('shortlink_events', [
             'shortlink_id' => $link->id,
             'status' => 'invalid_click',
-            'reason' => 'duplicate_visitor',
+            'reason' => 'duplicate_ip',
         ]);
 
         $this->actingAs($owner);
@@ -244,6 +244,87 @@ class DinozLinkMvpTest extends TestCase
             'status' => 'invalid_click',
             'reason' => 'self_click',
         ]);
+    }
+
+public function test_same_ip_with_different_browser_is_still_duplicate(): void
+    {
+        $link = Shortlink::factory()->for(User::factory()->create())->create([
+            'code' => 'antiip123',
+            'destination_url' => 'https://example.com/tujuan',
+        ]);
+
+        $this->completeRedirect($link, '198.51.100.30', ['ua' => 'Mozilla/5.0 Chrome/120.0']);
+        // IP sama, browser/User-Agent diganti: tetap duplikat.
+        $this->completeRedirect($link, '198.51.100.30', ['ua' => 'Mozilla/5.0 Firefox/121.0']);
+        // IP asli sama, X-Forwarded-For dipalsukan: header diabaikan.
+        $this->completeRedirect($link, '198.51.100.30', ['xff' => '203.0.113.99']);
+
+        $this->assertSame(1, ShortlinkEvent::query()->where('status', 'candidate_click')->count());
+        $this->assertSame(2, ShortlinkEvent::query()
+            ->where('status', 'invalid_click')->where('reason', 'duplicate_ip')->count());
+    }
+
+    public function test_changing_ip_with_same_device_cookie_or_fingerprint_is_duplicate(): void
+    {
+        $link = Shortlink::factory()->for(User::factory()->create())->create([
+            'code' => 'antivpn12',
+            'destination_url' => 'https://example.com/tujuan',
+        ]);
+        $cookie = str_repeat('a', 48);
+        $fingerprint = hash('sha256', 'perangkat-satu');
+
+        $this->completeRedirect($link, '198.51.100.40', ['cookie' => $cookie, 'fingerprint' => $fingerprint]);
+        // Pindah IP (VPN) tapi browser/perangkat sama: cookie mengenalinya.
+        $this->completeRedirect($link, '203.0.113.40', ['cookie' => $cookie]);
+        // Pindah IP dan cookie dihapus (cookie baru): fingerprint
+        // perangkat tetap mengenalinya.
+        $this->completeRedirect($link, '192.0.2.40', [
+            'cookie' => str_repeat('x', 48),
+            'fingerprint' => $fingerprint,
+        ]);
+        // IP, cookie, dan fingerprint benar-benar baru: boleh terhitung.
+        $this->completeRedirect($link, '192.0.2.41', [
+            'cookie' => str_repeat('b', 48),
+            'fingerprint' => hash('sha256', 'perangkat-dua'),
+        ]);
+
+        $this->assertSame(2, ShortlinkEvent::query()->where('status', 'candidate_click')->count());
+        $this->assertDatabaseHas('shortlink_events', ['reason' => 'duplicate_device']);
+        $this->assertDatabaseHas('shortlink_events', ['reason' => 'duplicate_fingerprint']);
+    }
+
+    public function test_duplicate_window_expires_after_24_hours(): void
+    {
+        $link = Shortlink::factory()->for(User::factory()->create())->create([
+            'code' => 'anti24jam',
+            'destination_url' => 'https://example.com/tujuan',
+        ]);
+
+        $this->completeRedirect($link, '198.51.100.50');
+        ShortlinkEvent::query()->where('status', 'candidate_click')
+            ->update(['created_at' => now()->subHours(25)]);
+        $this->completeRedirect($link, '198.51.100.50');
+
+        $this->assertSame(2, ShortlinkEvent::query()->where('status', 'candidate_click')->count());
+    }
+
+    public function test_owner_device_is_self_click_even_when_logged_out(): void
+    {
+        $owner = User::factory()->create();
+        $cookie = str_repeat('c', 48);
+        $owner->forceFill([
+            'last_login_device_hash' => app(\App\Services\VisitorIdentityService::class)
+                ->hash('device|'.$cookie),
+        ])->save();
+        $link = Shortlink::factory()->for($owner)->create([
+            'code' => 'antiself1',
+            'destination_url' => 'https://example.com/tujuan',
+        ]);
+
+        $this->completeRedirect($link, '198.51.100.60', ['cookie' => $cookie]);
+
+        $this->assertSame(0, ShortlinkEvent::query()->where('status', 'candidate_click')->count());
+        $this->assertDatabaseHas('shortlink_events', ['reason' => 'self_click']);
     }
 
     public function test_disabled_and_expired_links_return_gone(): void
@@ -449,10 +530,24 @@ class DinozLinkMvpTest extends TestCase
             ->assertJsonPath('data.0.category', 'phishing');
     }
 
-    private function completeRedirect(Shortlink $link, string $ip): void
+    /**
+     * @param  array{ua?: string, cookie?: string, fingerprint?: string, xff?: string}  $options
+     */
+    private function completeRedirect(Shortlink $link, string $ip, array $options = []): void
     {
-        $asVisitor = fn () => $this->withServerVariables(['REMOTE_ADDR' => $ip])
-            ->withHeaders(['User-Agent' => 'Mozilla/5.0 Chrome/120.0']);
+        $asVisitor = function () use ($ip, $options) {
+            $request = $this->withServerVariables(['REMOTE_ADDR' => $ip])
+                ->withHeaders(['User-Agent' => $options['ua'] ?? 'Mozilla/5.0 Chrome/120.0']);
+            if (isset($options['xff'])) {
+                $request = $request->withHeaders(['X-Forwarded-For' => $options['xff']]);
+            }
+            if (isset($options['cookie'])) {
+                $request = $request->withUnencryptedCookie('dinozlink_visitor', $options['cookie']);
+            }
+
+            return $request;
+        };
+        $fingerprint = $options['fingerprint'] ?? null;
 
         $page = $asVisitor()->get('/'.$link->code)->assertOk();
 
@@ -466,13 +561,16 @@ class DinozLinkMvpTest extends TestCase
                     'token' => $token,
                     'stage' => (int) $matches[1],
                     'scroll_completed' => 1,
+                    'device_fingerprint' => $fingerprint,
                 ])->assertOk();
 
                 continue;
             }
 
-            $asVisitor()->post('/'.$link->code.'/tujuan', ['token' => $token])
-                ->assertRedirect($link->destination_url);
+            $asVisitor()->post('/'.$link->code.'/tujuan', [
+                'token' => $token,
+                'device_fingerprint' => $fingerprint,
+            ])->assertRedirect($link->destination_url);
 
             return;
         }

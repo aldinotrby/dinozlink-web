@@ -292,6 +292,7 @@ frontend sebagai `feature/frontend-*`, dan perubahan API + UI sebagai
 ## Dokumentasi lanjutan
 
 - [Validasi monetisasi dan ekonomi CPM](docs/MONETIZATION_VALIDATION.md) — shortlist jaringan/sponsor, risiko, model break-even, dan urutan uji. Belum ada akun jaringan yang didaftarkan.
+- [Anti-fraud klik](docs/ANTI_FRAUD.md) — deduplikasi 1 klik terhitung per link per pengunjung per 24 jam berlapis IP/perangkat/fingerprint.
 - [Login Google](docs/GOOGLE_LOGIN.md) — langkah membuat OAuth Client ID dan mengaktifkan tombol Masuk dengan Google.
 - [Keamanan akun v1.1](docs/ACCOUNT_SECURITY.md) — verifikasi email, reset kata sandi, 2FA admin, Turnstile, SMTP, dan urutan aktivasi enforcement.
 - [CI dan branch protection](docs/CI_BRANCH_PROTECTION.md) — workflow GitHub Actions dan rekomendasi setting solo developer.
