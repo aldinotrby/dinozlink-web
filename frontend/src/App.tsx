@@ -69,17 +69,17 @@ function AuthShell({ children, dark, toggleTheme }: { children: ReactNode; dark:
           {dark ? 'Terang' : 'Gelap'}
         </button>
       </div>
-      <main className="mx-auto grid w-full max-w-6xl items-center gap-10 py-14 lg:grid-cols-[1.05fr_0.95fr]">
-        <section>
-          <img src="/logo-dinozlink.svg" alt="Logo DinozLink" className="mb-5 h-24 w-auto object-contain" width={114} height={96} />
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Shortlink publisher Indonesia</p>
-          <h1 className="mt-4 text-5xl font-black leading-[0.98] tracking-tight sm:text-6xl">
+      <main className="mx-auto grid w-full max-w-6xl items-center gap-8 py-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:py-14">
+        <section className="text-center lg:text-left">
+          <img src="/logo-dinozlink.svg" alt="Logo DinozLink" className="mx-auto mb-4 h-16 w-auto object-contain sm:h-20 lg:mx-0 lg:mb-5 lg:h-24" width={114} height={96} />
+          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300 sm:text-xs">Shortlink publisher Indonesia</p>
+          <h1 className="mx-auto mt-3 max-w-md text-4xl font-black leading-[1.02] tracking-tight sm:text-5xl lg:mx-0 lg:mt-4 lg:max-w-none lg:text-6xl lg:leading-[0.98]">
             Tautan pendek, <span className="text-cyan-600 dark:text-cyan-300">statistik jujur.</span>
           </h1>
-          <p className="mt-5 max-w-xl text-lg leading-8 text-slate-600 dark:text-slate-400">
+          <p className="mx-auto mt-4 max-w-md text-base leading-7 text-slate-600 dark:text-slate-400 sm:text-lg sm:leading-8 lg:mx-0 lg:mt-5 lg:max-w-xl">
             Kelola shortlink, lihat klik valid dan tidak valid secara terpisah, pantau klik kandidat yang menunggu rekonsiliasi pendapatan provider (biasanya H+1), saldo pending, dan ajukan payout manual dari satu dashboard.
           </p>
-          <div className="mt-7 grid max-w-xl gap-3 text-sm font-bold text-slate-700 dark:text-slate-200 sm:grid-cols-3">
+          <div className="mx-auto mt-6 grid max-w-md gap-3 text-sm font-bold text-slate-700 dark:text-slate-200 sm:grid-cols-3 lg:mx-0 lg:mt-7 lg:max-w-xl">
             <div className="rounded-2xl border border-slate-200 bg-white/80 p-4 dark:border-white/10 dark:bg-white/5">Token countdown server</div>
             <div className="rounded-2xl border border-slate-200 bg-white/80 p-4 dark:border-white/10 dark:bg-white/5">Ledger saldo append-only</div>
             <div className="rounded-2xl border border-slate-200 bg-white/80 p-4 dark:border-white/10 dark:bg-white/5">Anti self-click dasar</div>
