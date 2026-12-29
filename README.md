@@ -56,7 +56,105 @@ dinozlink-web/
 - Pengaturan CPM contoh, minimum/biaya withdrawal, countdown, jendela duplikat, dan mode slot iklan.
 - Audit log append-only untuk aksi admin penting.
 
-## Menjalankan di Laragon
+## Menjalankan secara lokal (VS Code, dua terminal)
+
+Cara ini menjalankan backend dan frontend langsung dari VS Code tanpa virtual
+host. Prasyarat: PHP 8.3 atau lebih baru, Composer, Node.js, dan MySQL aktif
+(misalnya dari Laragon, cukup **Start MySQL** saja) dengan database bernama
+`dinozlink`.
+
+### Persiapan pertama kali
+
+Terminal 1 — backend:
+
+```powershell
+cd dinozlink-web\backend
+copy .env.example .env
+composer install
+php artisan key:generate
+```
+
+Edit `backend/.env` menjadi mode lokal dua terminal:
+
+```dotenv
+APP_URL=http://127.0.0.1:8000
+FRONTEND_URL=http://127.0.0.1:5173
+SHORTLINK_BASE_URL=http://127.0.0.1:8000
+DB_CONNECTION=mysql
+DB_DATABASE=dinozlink
+DB_USERNAME=root
+DB_PASSWORD=
+
+ADMIN_NAME="Admin DinozLink"
+ADMIN_EMAIL=admin@dinozlink.test
+ADMIN_PASSWORD=ganti-password-admin-yang-kuat
+```
+
+`SANCTUM_STATEFUL_DOMAINS` dan `CORS_ALLOWED_ORIGINS` bawaan `.env.example`
+sudah mencakup `127.0.0.1:5173`, tidak perlu diubah. Lalu buat tabel dan
+akun admin:
+
+```powershell
+php artisan migrate --seed
+```
+
+Terminal 2 — frontend:
+
+```powershell
+cd dinozlink-web\frontend
+copy .env.example .env
+npm install
+```
+
+Edit `frontend/.env` agar proxy Vite mengarah ke backend artisan, bukan ke
+virtual host Laragon:
+
+```dotenv
+VITE_API_BASE_URL=
+VITE_BACKEND_URL=http://127.0.0.1:8000
+```
+
+### Menjalankan sehari-hari
+
+Dua terminal harus berjalan bersamaan, jangan ditutup:
+
+```powershell
+# Terminal 1 — backend (Laravel)
+cd dinozlink-web\backend
+php artisan serve --host=127.0.0.1 --port=8000
+
+# Terminal 2 — frontend (Vite)
+cd dinozlink-web\frontend
+npm run dev
+```
+
+Lalu buka di browser:
+
+| Halaman | Alamat |
+|---|---|
+| Landing | `http://127.0.0.1:8000` |
+| Dashboard | `http://127.0.0.1:5173` |
+| Login | `http://127.0.0.1:5173/login` |
+| Contoh shortlink | `http://127.0.0.1:8000/kodeanda` |
+
+Penting:
+
+- **Login selalu dari port 5173.** Membuka `http://127.0.0.1:8000/login`
+  akan menampilkan "Tautan tidak ditemukan" karena di backend semua alamat
+  `/{slug}` dibaca sebagai shortlink — itu perilaku yang benar, bukan error.
+- **Jangan memakai port 8000 bergantian dengan aplikasi lain** (misalnya
+  kasir Aldime Studio). Browser menyimpan cache dan service worker PWA per
+  alamat `127.0.0.1:8000`, jadi aplikasi lama bisa tiba-tiba tampil lagi
+  walaupun server yang berjalan sudah DinozLink. Bila itu terjadi: buka
+  `http://127.0.0.1:8000`, tekan **F12** → tab **Application** →
+  **Service Workers** → **Unregister**, lalu **Storage** →
+  **Clear site data**, kemudian refresh.
+- Berhenti menjalankan: tekan **Ctrl+C** di kedua terminal.
+- Setelah `git pull` yang mengubah backend, jalankan `php artisan migrate`
+  (bukan `migrate:fresh`) di folder `backend`. Setelah pull yang mengubah
+  frontend, jalankan `npm install` bila `package.json` berubah.
+
+## Menjalankan di Laragon (virtual host)
 
 ### 1. Siapkan domain lokal
 
