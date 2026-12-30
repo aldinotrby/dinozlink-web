@@ -10,6 +10,7 @@ import {
   KeyRound,
   Landmark,
   LayoutDashboard,
+  LifeBuoy,
   Link2,
   MailCheck,
   Megaphone,
@@ -29,6 +30,7 @@ import {
 } from 'lucide-react'
 import { api, backendUrl, jsonBody, withQuery } from './api'
 import { ReconciliationSection } from './reconciliation'
+import { HelpAdminSection } from './help'
 import type {
   AbuseReport,
   AdPlacement,
@@ -77,6 +79,7 @@ type AdminTab =
   | 'reconciliation'
   | 'withdrawals'
   | 'reports'
+  | 'help'
   | 'audit'
   | 'settings'
 
@@ -238,6 +241,7 @@ export function AdminPage() {
     { id: 'reconciliation', label: 'Rekonsiliasi', icon: Scale },
     { id: 'withdrawals', label: 'Withdrawal', icon: Landmark },
     { id: 'reports', label: 'Laporan', icon: Flag },
+    { id: 'help', label: 'Bantuan', icon: LifeBuoy },
     { id: 'audit', label: 'Audit', icon: ScrollText },
     { id: 'settings', label: 'Pengaturan', icon: Settings },
   ]
@@ -284,6 +288,7 @@ export function AdminPage() {
       {tab === 'reconciliation' && <ReconciliationSection {...sectionProps} />}
       {tab === 'withdrawals' && <WithdrawalsSection {...sectionProps} />}
       {tab === 'reports' && <ReportsSection {...sectionProps} />}
+      {tab === 'help' && <HelpAdminSection notify={notify} />}
       {tab === 'audit' && <AuditSection {...sectionProps} />}
       {tab === 'settings' && <SettingsSection initial={overview.settings} {...sectionProps} />}
     </>
