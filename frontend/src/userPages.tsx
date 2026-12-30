@@ -716,7 +716,7 @@ export function WalletPage() {
   )
 }
 
-export function WithdrawalsPage() {
+export function WithdrawalsPage({ user }: { user: User }) {
   const [form, setForm] = useState({
     amount: '',
     method: 'ewallet' as 'bank' | 'ewallet',
@@ -786,11 +786,23 @@ export function WithdrawalsPage() {
       />
       {message && <SuccessBox message={message} />}
       {formError && <ErrorBox message={formError} />}
+      {!user.email_verified && (
+        <div className="mb-5 flex flex-col gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            <strong>Withdrawal terkunci.</strong> Verifikasi email dulu sebelum withdrawal:
+            kirim kode OTP 6 digit ke {user.email} lalu masukkan kodenya di Keamanan akun.
+          </p>
+          <Link to="/settings" className={`${primaryButtonClass} shrink-0`}>
+            Verifikasi email
+          </Link>
+        </div>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-[0.85fr_1.15fr]">
         <Card>
           <h2 className="mb-5 text-lg font-black text-slate-950 dark:text-white">Ajukan pencairan</h2>
           <form className="space-y-4" onSubmit={submit}>
+            <fieldset disabled={!user.email_verified} className="space-y-4 disabled:opacity-60">
             <div>
               <label className={labelClass} htmlFor="withdrawal-amount">Nominal (Rp)</label>
               <input id="withdrawal-amount" className={inputClass} type="number" min="1" step="1" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="20000" />
@@ -821,7 +833,10 @@ export function WithdrawalsPage() {
               <input id="account-number" className={inputClass} required inputMode="numeric" value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} placeholder="08xxxxxxxxxx" />
               <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">Nomor disimpan terenkripsi dan hanya ditampilkan penuh kepada admin payout.</p>
             </div>
-            <button className={`${primaryButtonClass} w-full`} disabled={saving}>{saving ? 'Mengajukan...' : 'Ajukan withdrawal'}</button>
+            <button className={`${primaryButtonClass} w-full`} disabled={saving || !user.email_verified}>
+              {!user.email_verified ? 'Verifikasi email dulu' : saving ? 'Mengajukan...' : 'Ajukan withdrawal'}
+            </button>
+            </fieldset>
           </form>
         </Card>
 
@@ -860,6 +875,7 @@ export function WithdrawalsPage() {
 export function SettingsPage({ user, onUserChange }: { user: User; onUserChange: (user: User) => void }) {
   const [form, setForm] = useState({
     name: user.name,
+    email: user.email,
     city: user.city ?? '',
     timezone: user.timezone,
     locale: user.locale,
@@ -878,9 +894,13 @@ export function SettingsPage({ user, onUserChange }: { user: User; onUserChange:
     setMessage('')
     const payload: Record<string, string> = {
       name: form.name,
+      email: form.email,
       city: form.city,
       timezone: form.timezone,
       locale: form.locale,
+    }
+    if (form.email.trim().toLowerCase() !== user.email.toLowerCase()) {
+      payload.current_password = form.current_password
     }
     if (form.password) {
       payload.current_password = form.current_password
@@ -915,7 +935,19 @@ export function SettingsPage({ user, onUserChange }: { user: User; onUserChange:
           </div>
           <div>
             <label className={labelClass} htmlFor="profile-email">Email</label>
-            <input id="profile-email" className={inputClass} value={user.email} disabled />
+            <input
+              id="profile-email"
+              className={inputClass}
+              type="email"
+              autoComplete="email"
+              required
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+            <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
+              Mengganti email wajib kata sandi saat ini, status verifikasi direset, dan kode OTP
+              baru dikirim ke alamat baru. Withdrawal terkunci sampai email baru terverifikasi.
+            </p>
           </div>
           <div>
             <label className={labelClass} htmlFor="profile-city">Asal domisili / kota</label>

@@ -1,10 +1,10 @@
 # DinozLink
 
-![Versi](https://img.shields.io/badge/versi-1.1.3-0e8fa8)
+![Versi](https://img.shields.io/badge/versi-1.2.0-0e8fa8)
 
 DinozLink adalah platform shortlink termonetisasi untuk publisher Indonesia, terinspirasi model SafelinkU/ArahLink tetapi dibangun dengan statistik transparan, ledger saldo append-only, dan payout manual.
 
-> **Status:** v1.1.3 — dapat dijalankan dan diuji secara lokal. Domain produksi, hosting, jaringan iklan, dan tarif CPM final **belum aktif**. Nilai CPM bawaan adalah contoh pengujian, bukan janji penghasilan. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+> **Status:** v1.2.0 — dapat dijalankan dan diuji secara lokal. Domain produksi, hosting, jaringan iklan, dan tarif CPM final **belum aktif**. Nilai CPM bawaan adalah contoh pengujian, bukan janji penghasilan. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
 ## Arsitektur
 
@@ -28,7 +28,7 @@ dinozlink-web/
 
 ### Publisher
 
-- Register (kata sandi minimal 8 karakter + huruf kapital + angka + simbol, wajib asal domisili/kota), login email atau Google, logout, profil, ganti kata sandi, verifikasi email, dan reset kata sandi via email.
+- Register (kata sandi minimal 8 karakter + huruf kapital + angka + simbol, wajib asal domisili/kota), login email atau Google, logout, profil, ganti kata sandi, verifikasi email memakai kode OTP 6 digit, dan reset kata sandi via email.
 - 2FA TOTP khusus admin dengan recovery code sekali pakai.
 - Cloudflare Turnstile opsional untuk register/login/forgot-password bila site key dan secret key dikonfigurasi.
 - Buat/edit/hapus shortlink, alias khusus, judul, catatan, status, dan masa berlaku.
@@ -36,7 +36,7 @@ dinozlink-web/
 - Salin shortlink dan tampilkan QR code.
 - Dashboard raw visit, klik valid, klik tidak valid, billable event, earning, dan saldo.
 - Wallet IDR dengan saldo tersedia, pending, dan tereservasi.
-- Withdrawal manual bank/e-wallet dengan reservasi saldo dan pembatalan saat pending.
+- Withdrawal manual bank/e-wallet dengan reservasi saldo dan pembatalan saat pending. **Email terverifikasi adalah syarat keras withdrawal**: member yang belum verifikasi OTP/Google/manual admin ditolak backend dan form WD terkunci.
 
 ### Redirect dan monetisasi
 
@@ -232,8 +232,59 @@ Buka:
 6. Selesaikan countdown dan lanjut ke tujuan.
 7. Publisher melihat earning estimasi di saldo pending.
 8. Admin membuka **Overview** dan mengonfirmasi earning.
-9. Publisher mengajukan withdrawal setelah saldo tersedia mencapai minimum.
+9. Publisher memverifikasi email (kode OTP di Pengaturan → Keamanan akun), lalu mengajukan withdrawal setelah saldo tersedia mencapai minimum.
 10. Admin memproses withdrawal menjadi approved/processing/paid, atau rejected/failed untuk melihat refund ledger.
+
+## Verifikasi email OTP dan syarat withdrawal
+
+Sejak v1.2.0 verifikasi email memakai **kode OTP 6 digit** yang dikirim ke
+email akun: register mengirim kode otomatis, dan member dapat meminta kode
+baru dari **Pengaturan → Keamanan akun → Kirim kode**. Kode berlaku
+10 menit, sekali pakai, maksimal 5 percobaan salah, dan kirim ulang
+dibatasi cooldown 60 detik. Login Google dengan email terverifikasi Google
+juga menandai email terverifikasi, dan admin tetap dapat memverifikasi
+manual dari panel admin.
+
+**Withdrawal hanya dapat diajukan member yang emailnya terverifikasi.**
+Backend menolak pengajuan member belum terverifikasi dengan
+`403 email_verification_required` sebelum saldo direservasi, dan halaman
+WD menampilkan banner syarat dengan form terkunci. Withdrawal lama yang
+sudah pending tidak dibatalkan retroaktif. Mengganti email di Pengaturan
+(wajib kata sandi saat ini) mereset status verifikasi dan mengirim OTP
+baru ke alamat baru.
+
+### Mengatur pengiriman email
+
+Variabel di `backend/.env`:
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_SCHEME=tls
+MAIL_HOST=smtp.contoh-penyedia.email
+MAIL_PORT=587
+MAIL_USERNAME=akun-smtp-anda
+MAIL_PASSWORD=kata-sandi-smtp-anda
+MAIL_FROM_ADDRESS="no-reply@domain-anda.example"
+MAIL_FROM_NAME="${APP_NAME}"
+```
+
+Produksi wajib memakai SMTP asli dari penyedia email pilihan operator
+(beserta SPF/DKIM/DMARC domain pengirim). Jangan pernah commit kredensial
+SMTP ke repo.
+
+**Uji lokal tanpa SMTP:** set `MAIL_MAILER=log` di `backend/.env`, restart
+backend, lalu klik **Kirim kode**. Email tidak benar-benar terkirim; isi
+email termasuk kode OTP ditulis ke `backend/storage/logs/laravel.log`.
+Cari baris `Kode OTP verifikasi email DinozLink` di file itu untuk membaca
+kodenya, lalu masukkan di Keamanan akun.
+
+> Akun uji beralamat `.test` (mis. `aldino@dinozlink.test`) **tidak dapat
+> menerima email nyata** karena domain `.test` tidak ada di internet.
+> Untuk uji lokal pakai `MAIL_MAILER=log` dan baca OTP dari log, atau
+> ganti email akun ke alamat nyata setelah SMTP dikonfigurasi. Admin juga
+> dapat menandai email member terverifikasi secara manual dari panel admin.
+
+Detail lengkap ada di [docs/ACCOUNT_SECURITY.md](docs/ACCOUNT_SECURITY.md).
 
 ## Troubleshooting lokal
 
@@ -288,7 +339,9 @@ Test backend mencakup auth session, verifikasi email, reset kata sandi, 2FA admi
 | `DINOZLINK_AD_ADAPTER` | `null` atau `manual` |
 | `DINOZLINK_MANUAL_AD_SLOT_HTML` | HTML sponsor langsung tepercaya dari operator server |
 | `DINOZLINK_BLOCKED_DOMAINS` | Daftar domain tujuan terlarang, dipisah koma |
-| `DINOZLINK_REQUIRE_EMAIL_VERIFICATION` | Wajibkan email terverifikasi untuk fitur bisnis; aktifkan setelah SMTP teruji |
+| `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Pengiriman email OTP/reset; lokal dapat `MAIL_MAILER=log`, produksi wajib SMTP asli |
+| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Alamat dan nama pengirim email |
+| `DINOZLINK_REQUIRE_EMAIL_VERIFICATION` | Wajibkan email terverifikasi untuk semua fitur bisnis; aktifkan setelah SMTP teruji. Syarat withdrawal selalu aktif terlepas dari variabel ini |
 | `DINOZLINK_REQUIRE_ADMIN_2FA` | Wajibkan 2FA untuk panel admin; aktifkan setelah admin enroll |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Kunci Cloudflare Turnstile backend; secret kosong berarti tidak diwajibkan |
 | `VITE_TURNSTILE_SITE_KEY` | Site key publik untuk widget frontend |
@@ -316,7 +369,7 @@ frontend sebagai `feature/frontend-*`, dan perubahan API + UI sebagai
 - [Validasi monetisasi dan ekonomi CPM](docs/MONETIZATION_VALIDATION.md) — shortlist jaringan/sponsor, risiko, model break-even, dan urutan uji. Belum ada akun jaringan yang didaftarkan.
 - [Anti-fraud klik](docs/ANTI_FRAUD.md) — deduplikasi 1 klik terhitung per link per pengunjung per 24 jam berlapis IP/perangkat/fingerprint.
 - [Login Google](docs/GOOGLE_LOGIN.md) — langkah membuat OAuth Client ID dan mengaktifkan tombol Masuk dengan Google.
-- [Keamanan akun v1.1](docs/ACCOUNT_SECURITY.md) — verifikasi email, reset kata sandi, 2FA admin, Turnstile, SMTP, dan urutan aktivasi enforcement.
+- [Keamanan akun](docs/ACCOUNT_SECURITY.md) — verifikasi email OTP, syarat withdrawal, reset kata sandi, 2FA admin, Turnstile, SMTP, dan urutan aktivasi enforcement.
 - [CI dan branch protection](docs/CI_BRANCH_PROTECTION.md) — workflow GitHub Actions dan rekomendasi setting solo developer.
 - [Runbook deployment VPS dual-domain](docs/deployment/README.md) — Nginx/PHP-FPM/MySQL/HTTPS/backup/rollback; belum ada domain/VPS yang dibeli atau server yang di-deploy.
 - [Cek domain 26 Desember 2026](docs/deployment/domain-check-2026-12-26.md) — sinyal DNS/RDAP publik, bukan jaminan ketersediaan/harga.
