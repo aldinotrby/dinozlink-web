@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\EmailVerificationOtpService;
 use App\Services\Presenter;
 use App\Services\SecurityAuditLogger;
 use App\Services\TotpService;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -33,6 +35,7 @@ class AuthController extends Controller
         private readonly TotpService $totp,
         private readonly SecurityAuditLogger $audit,
         private readonly VisitorIdentityService $identity,
+        private readonly EmailVerificationOtpService $emailOtp,
     ) {}
 
     public function securityConfig(): JsonResponse
@@ -69,7 +72,8 @@ class AuthController extends Controller
             'status' => 'active',
         ]);
         $this->wallets->ensureWallet($user);
-        $verificationSent = $this->sendVerification($user);
+        $otp = $this->emailOtp->send($user);
+        $verificationSent = $otp['sent'];
         $this->audit->log($request, 'auth.registered', $user, [
             'email_verification_sent' => $verificationSent,
         ]);
@@ -83,10 +87,12 @@ class AuthController extends Controller
                 'user' => Presenter::user($user),
                 'email_verification_sent' => $verificationSent,
                 'email_verification_required' => (bool) config('dinozlink.security.require_email_verification'),
+                'otp_retry_after_seconds' => $otp['retry_after_seconds'],
+                'otp_expires_in_minutes' => $otp['expires_in_minutes'],
             ],
             'message' => $verificationSent
-                ? 'Akun berhasil dibuat. Email verifikasi telah dikirim.'
-                : 'Akun berhasil dibuat. Email verifikasi belum dapat dikirim; coba kirim ulang dari Pengaturan.',
+                ? 'Akun berhasil dibuat. Kode OTP verifikasi telah dikirim ke email Anda.'
+                : 'Akun berhasil dibuat. Kode OTP belum dapat dikirim; coba kirim ulang dari Pengaturan.',
         ], 201);
 
         return $this->withDeviceCookie($request, $user, $response);
@@ -205,6 +211,7 @@ class AuthController extends Controller
                 'status' => 'active',
             ]);
             $user->forceFill(['email_verified_at' => now()])->save();
+            $this->emailOtp->invalidateAll($user);
             $this->wallets->ensureWallet($user);
             $this->audit->log($request, 'auth.registered_google', $user);
         } else {
@@ -220,6 +227,9 @@ class AuthController extends Controller
             }
             if ($updates !== []) {
                 $user->forceFill($updates)->save();
+                if (isset($updates['email_verified_at'])) {
+                    $this->emailOtp->invalidateAll($user);
+                }
             }
         }
 
@@ -377,7 +387,8 @@ class AuthController extends Controller
 
         if (! $user->hasVerifiedEmail()) {
             $user->markEmailAsVerified();
-            $this->audit->log($request, 'auth.email_verified', $user);
+            $this->emailOtp->invalidateAll($user);
+            $this->audit->log($request, 'auth.email_verified', $user, ['method' => 'signed_link']);
         }
 
         return redirect()->away($frontendUrl.'/verify-email?status=success');
@@ -394,19 +405,61 @@ class AuthController extends Controller
             ]);
         }
 
-        $sent = $this->sendVerification($user);
-        if (! $sent) {
+        $otp = $this->emailOtp->send($user);
+        if (! $otp['sent'] && $otp['retry_after_seconds'] > 0) {
+            return response()->json([
+                'success' => false,
+                'code' => 'otp_cooldown',
+                'data' => [
+                    'user' => Presenter::user($user),
+                    'otp_retry_after_seconds' => $otp['retry_after_seconds'],
+                ],
+                'message' => "Tunggu {$otp['retry_after_seconds']} detik sebelum meminta kode OTP baru.",
+            ], 429);
+        }
+        if (! $otp['sent']) {
             throw ValidationException::withMessages([
-                'email' => 'Email verifikasi belum dapat dikirim. Periksa konfigurasi SMTP server.',
+                'email' => 'Kode OTP belum dapat dikirim. Periksa konfigurasi email/SMTP server.',
             ]);
         }
 
-        $this->audit->log($request, 'auth.email_verification_resent', $user);
+        $this->audit->log($request, 'auth.email_otp_sent', $user);
 
         return response()->json([
             'success' => true,
-            'data' => ['user' => Presenter::user($user)],
-            'message' => 'Email verifikasi telah dikirim ulang.',
+            'data' => [
+                'user' => Presenter::user($user),
+                'otp_retry_after_seconds' => $otp['retry_after_seconds'],
+                'otp_expires_in_minutes' => $otp['expires_in_minutes'],
+            ],
+            'message' => 'Kode OTP verifikasi telah dikirim ke email Anda. Kode berlaku 10 menit.',
+        ]);
+    }
+
+    public function verifyEmailOtp(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string', 'regex:/^\d{6}$/'],
+        ], [
+            'code.regex' => 'Kode OTP harus 6 digit angka.',
+        ]);
+
+        $user = $request->user();
+        if ($user->hasVerifiedEmail()) {
+            return response()->json([
+                'success' => true,
+                'data' => ['user' => Presenter::user($user)],
+                'message' => 'Email Anda sudah terverifikasi.',
+            ]);
+        }
+
+        $this->emailOtp->verify($user, $data['code']);
+        $this->audit->log($request, 'auth.email_verified', $user, ['method' => 'otp']);
+
+        return response()->json([
+            'success' => true,
+            'data' => ['user' => Presenter::user($user->fresh())],
+            'message' => 'Email berhasil diverifikasi. Anda sekarang dapat mengajukan withdrawal.',
         ]);
     }
 
@@ -423,6 +476,7 @@ class AuthController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'min:2', 'max:100'],
+            'email' => ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'city' => ['sometimes', 'nullable', 'string', 'min:2', 'max:100'],
             'timezone' => ['sometimes', 'string', 'max:64'],
             'locale' => ['sometimes', 'in:id,en'],
@@ -430,12 +484,22 @@ class AuthController extends Controller
             'password' => ['sometimes', 'confirmed', PasswordRule::min(8)->mixedCase()->numbers()->symbols()],
         ]);
 
-        if (isset($data['password'])) {
+        $newEmail = isset($data['email']) ? strtolower(trim($data['email'])) : null;
+        $emailChanged = $newEmail !== null && $newEmail !== strtolower($user->email);
+
+        // Ganti email dan ganti kata sandi sama-sama wajib membuktikan
+        // kata sandi saat ini, agar sesi yang dicuri tidak dapat
+        // mengalihkan akun ke email penyerang.
+        if (isset($data['password']) || $emailChanged) {
             if (! Hash::check($data['current_password'] ?? '', $user->password)) {
                 throw ValidationException::withMessages([
-                    'current_password' => 'Kata sandi saat ini tidak cocok.',
+                    'current_password' => $emailChanged && ! isset($data['password'])
+                        ? 'Masukkan kata sandi saat ini yang benar untuk mengganti email.'
+                        : 'Kata sandi saat ini tidak cocok.',
                 ]);
             }
+        }
+        if (isset($data['password'])) {
             $user->password = $data['password'];
             $user->remember_token = Str::random(60);
         }
@@ -444,7 +508,25 @@ class AuthController extends Controller
                 $user->{$field} = $data[$field];
             }
         }
+        if ($emailChanged) {
+            $user->email = $newEmail;
+            // Alamat baru belum terbukti milik user: status verifikasi
+            // direset dan tautan Google lama dilepas, lalu OTP baru
+            // dikirim ke alamat baru. Withdrawal terkunci sampai OTP
+            // alamat baru terverifikasi.
+            $user->email_verified_at = null;
+            $user->google_id = null;
+        }
         $user->save();
+
+        $otpSent = null;
+        if ($emailChanged) {
+            $this->emailOtp->invalidateAll($user);
+            $otpSent = $this->emailOtp->send($user, bypassCooldown: true)['sent'];
+            $this->audit->log($request, 'auth.email_changed', $user, [
+                'email_otp_sent' => $otpSent,
+            ]);
+        }
 
         if (isset($data['password'])) {
             DB::table('sessions')
@@ -456,8 +538,15 @@ class AuthController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => ['user' => Presenter::user($user->fresh())],
-            'message' => 'Profil diperbarui.',
+            'data' => [
+                'user' => Presenter::user($user->fresh()),
+                'email_verification_sent' => $otpSent,
+            ],
+            'message' => $emailChanged
+                ? ($otpSent
+                    ? 'Email diganti. Kode OTP verifikasi telah dikirim ke alamat baru; verifikasi email untuk membuka withdrawal.'
+                    : 'Email diganti, tetapi kode OTP belum dapat dikirim. Coba kirim ulang dari Keamanan akun.')
+                : 'Profil diperbarui.',
         ]);
     }
 
@@ -646,26 +735,6 @@ class AuthController extends Controller
         }
 
         return $response;
-    }
-
-    private function sendVerification(User $user): bool
-    {
-        if ($user->hasVerifiedEmail()) {
-            return true;
-        }
-
-        try {
-            $user->sendEmailVerificationNotification();
-
-            return true;
-        } catch (Throwable $exception) {
-            Log::warning('Email verification could not be sent.', [
-                'user_id' => $user->id,
-                'error' => $exception->getMessage(),
-            ]);
-
-            return false;
-        }
     }
 
     private function requireAdmin(Request $request): User

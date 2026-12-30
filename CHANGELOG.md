@@ -4,6 +4,41 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.2.0] - 2026-12-30
+
+Verifikasi email OTP 6 digit dan email terverifikasi menjadi syarat
+keras withdrawal.
+
+### Ditambahkan
+
+- **Verifikasi email OTP**: register mengirim kode OTP 6 digit otomatis;
+  member meminta kode dari Pengaturan → Keamanan akun (**Kirim kode**),
+  memasukkan kode, lalu klik **Verifikasi**. Kode acak aman, hanya hash
+  yang disimpan, berlaku 10 menit, sekali pakai, maksimal 5 percobaan
+  salah, cooldown kirim ulang 60 detik, dan rate limit endpoint.
+- **Syarat withdrawal**: member yang emailnya belum terverifikasi tidak
+  dapat mengajukan withdrawal. Backend membalas
+  `403 email_verification_required` ("Verifikasi email dulu sebelum
+  withdrawal") sebelum saldo direservasi; halaman WD menampilkan banner
+  syarat, tombol ke Keamanan akun, dan form terkunci. Withdrawal lama
+  yang sudah pending tidak dibatalkan retroaktif.
+- Login Google dengan email terverifikasi Google menandai email
+  terverifikasi; verifikasi manual admin tetap tersedia dan ter-audit.
+- Ganti email di Pengaturan (wajib kata sandi saat ini) mereset status
+  verifikasi, melepas tautan Google lama, dan mengirim OTP baru ke
+  alamat baru.
+- Dokumentasi pengaturan email: variabel `MAIL_*`, uji lokal
+  `MAIL_MAILER=log` dengan OTP terbaca di
+  `backend/storage/logs/laravel.log`, produksi wajib SMTP asli, dan
+  catatan akun `.test` tidak dapat menerima email nyata.
+
+### Catatan upgrade
+
+Ada migration baru `email_verification_otps`. Jalankan
+`git pull origin main`, lalu `cd backend` dan `php artisan migrate`
+(bukan `migrate:fresh`), atur `MAIL_MAILER=log` untuk uji lokal atau
+SMTP asli, restart backend/frontend.
+
 ## [1.1.3] - 2026-12-30
 
 Pesan validasi Bahasa Indonesia yang jelas, tidak ada lagi kunci mentah

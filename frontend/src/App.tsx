@@ -409,7 +409,7 @@ function VerifyEmailPage({ dark, toggleTheme }: { dark: boolean; toggleTheme: ()
       <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
         {success
           ? 'Akun DinozLink Anda sekarang sudah terverifikasi. Silakan masuk ke dashboard.'
-          : 'Tautan mungkin sudah kedaluwarsa atau pernah digunakan. Login lalu kirim ulang email verifikasi dari menu Pengaturan.'}
+          : 'Tautan mungkin sudah kedaluwarsa atau pernah digunakan. Login lalu verifikasi memakai kode OTP dari menu Pengaturan → Keamanan akun.'}
       </p>
       <Link className={`${primaryButtonClass} mt-6 w-full`} to="/login">Masuk ke DinozLink</Link>
     </AuthShell>
@@ -536,7 +536,8 @@ function AppLayout({
           )}
           {!user.email_verified && (
             <div className="mb-6 rounded-3xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-900 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-100">
-              <strong>Email belum terverifikasi.</strong> Periksa inbox Anda, atau kirim ulang tautan verifikasi dari{' '}
+              <strong>Email belum terverifikasi.</strong> Withdrawal hanya dapat diajukan setelah email terverifikasi.
+              Kirim kode OTP 6 digit dari{' '}
               <Link className="font-black underline" to="/settings">{isAdmin ? 'Pengaturan / Keamanan' : 'Pengaturan → Keamanan akun'}</Link>.
             </div>
           )}
@@ -750,7 +751,7 @@ export default function App() {
                     <Route path="dashboard" element={<DashboardPage user={user} />} />
                     <Route path="links" element={<LinksPage />} />
                     <Route path="wallet" element={<WalletPage />} />
-                    <Route path="withdrawals" element={<WithdrawalsPage />} />
+                    <Route path="withdrawals" element={<WithdrawalsPage user={user} />} />
                     <Route path="rules" element={<RulesPage />} />
                     <Route path="help" element={<HelpPage />} />
                     <Route
