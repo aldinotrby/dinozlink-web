@@ -4,6 +4,18 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.1.2] - 2026-12-30
+
+Link tujuan tidak lagi ditampilkan ke pengunjung.
+
+### Diubah
+
+- **Kotak "Anda akan diarahkan ke" dihapus** dari halaman final.
+  URL tujuan tidak muncul lagi di halaman artikel maupun final dalam
+  bentuk teks, href, title, data attribute, atau komentar sebelum
+  tombol tujuan diklik. Redirect tetap server-side lewat POST tujuan.
+- Halaman interstitial lama juga tidak lagi menampilkan URL tujuan.
+
 ## [1.1.1] - 2026-12-30
 
 Navigasi panel admin di mobile dibuat seperti dashboard member.

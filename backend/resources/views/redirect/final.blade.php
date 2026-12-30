@@ -16,8 +16,6 @@
         .step-segments span{height:8px;flex:1;border-radius:999px;background:#d7ecf4}
         .step-segments span.done{background:var(--teal)}
         .step-segments span.current{background:var(--cyan)}
-        .destination{word-break:break-all;background:var(--sky-soft);border:1px solid var(--line);border-radius:16px;padding:14px 16px;color:var(--navy-soft);font-size:14px;font-weight:700;margin:24px 0 4px;text-align:left}
-        .destination small{display:block;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
         .final-count{font-size:58px;font-weight:950;letter-spacing:-.05em;line-height:1;color:var(--teal);margin:26px 0 4px}
         .final-count-label{color:var(--muted);margin:0 0 8px;font-size:14.5px}
         .final-button{width:auto;min-width:220px;max-width:min(300px,100%);min-height:46px;padding:12px 24px;font-size:15px;margin-top:16px}
@@ -43,11 +41,6 @@
 
         <h1>Tautan Anda hampir siap.</h1>
         <p class="lead">Terima kasih sudah membaca artikel DinozLink. Tunggu hitung mundur {{ $finalSeconds ?? 5 }} detik selesai, lalu klik tombol menuju tautan tujuan Anda. Setiap langkah divalidasi oleh server.</p>
-
-        <div class="destination">
-            <small>Anda akan diarahkan ke</small>
-            {{ $link->destination_url }}
-        </div>
 
         @include('partials.ad-slots', ['slots' => $adSlots, 'position' => ['top', 'middle']])
 
