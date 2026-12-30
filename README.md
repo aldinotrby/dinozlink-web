@@ -1,10 +1,10 @@
 # DinozLink
 
-![Versi](https://img.shields.io/badge/versi-1.2.0-0e8fa8)
+![Versi](https://img.shields.io/badge/versi-1.2.1-0e8fa8)
 
 DinozLink adalah platform shortlink termonetisasi untuk publisher Indonesia, terinspirasi model SafelinkU/ArahLink tetapi dibangun dengan statistik transparan, ledger saldo append-only, dan payout manual.
 
-> **Status:** v1.2.0 — dapat dijalankan dan diuji secara lokal. Domain produksi, hosting, jaringan iklan, dan tarif CPM final **belum aktif**. Nilai CPM bawaan adalah contoh pengujian, bukan janji penghasilan. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+> **Status:** v1.2.1 — dapat dijalankan dan diuji secara lokal. Domain produksi dan hosting **belum aktif**. Tarif member bawaan adalah **CPM Rp35.000 per 1.000 klik valid hasil rekonsiliasi (Rp35 per klik)**; earning hanya lahir setelah pendapatan penyedia iklan direkonsiliasi dan memenuhi ambang. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
 ## Arsitektur
 
@@ -55,7 +55,7 @@ dinozlink-web/
 - Konfirmasi earning estimasi.
 - Antrean withdrawal: approve, processing, paid, rejected, failed; reject/failed mengembalikan dana melalui ledger.
 - Report abuse publik dan moderasi laporan.
-- Pengaturan CPM contoh, minimum/biaya withdrawal, countdown, jendela duplikat, dan mode slot iklan.
+- Pengaturan CPM member (bawaan Rp35.000 = Rp35/klik valid), minimum/biaya withdrawal, countdown, jendela duplikat, dan mode slot iklan.
 - Audit log append-only untuk aksi admin penting.
 
 ## Menjalankan secara lokal (VS Code, dua terminal)
@@ -225,7 +225,7 @@ Buka:
 ## Alur mencoba MVP
 
 1. Login sebagai admin dari `.env`.
-2. Buka **Admin → Pengaturan**. Untuk pengujian cepat, countdown dapat diatur `0` detik dan CPM contoh dapat dinaikkan sementara.
+2. Buka **Admin → Pengaturan**. Untuk pengujian cepat, countdown dapat diatur `0` detik. CPM member bawaan Rp35.000 setara Rp35 per klik valid hasil rekonsiliasi.
 3. Logout, lalu daftar sebagai publisher.
 4. Buat shortlink menuju URL publik, misalnya `https://example.com`.
 5. Buka shortlink dari browser/incognito lain agar tidak terdeteksi self-click.

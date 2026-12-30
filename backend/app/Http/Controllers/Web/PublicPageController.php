@@ -52,7 +52,7 @@ class PublicPageController extends Controller
                     'DinozLink adalah layanan pemendek URL dengan halaman perantara monetisasi. Pengguna bertanggung jawab atas URL tujuan dan cara tautan dibagikan.',
                     'Dilarang memakai DinozLink untuk phishing, malware, perjudian ilegal, pelanggaran hak cipta, spam, penipuan, atau konten yang melanggar hukum Indonesia.',
                     'DinozLink dapat menonaktifkan tautan atau menangguhkan akun yang melanggar kebijakan, membahayakan pengguna, atau menghasilkan trafik tidak valid.',
-                    'Tarif CPM contoh pada MVP bukan janji penghasilan. Tarif final hanya berlaku setelah jaringan iklan atau pengiklan langsung terhubung dan diumumkan secara resmi.',
+                    'Tarif member adalah CPM Rp35.000 per 1.000 klik valid hasil rekonsiliasi (Rp35 per klik). Earning hanya lahir setelah pendapatan penyedia iklan direkonsiliasi dan memenuhi ambang; klik kandidat di bawah ambang tidak menghasilkan earning.',
                 ],
             ],
             'privacy' => [
@@ -67,7 +67,7 @@ class PublicPageController extends Controller
             'payment' => [
                 'title' => 'Kebijakan Pembayaran',
                 'body' => [
-                    'Earning awal berstatus estimasi dan masuk saldo pending. Saldo menjadi tersedia setelah dikonfirmasi admin berdasarkan rekonsiliasi pendapatan iklan.',
+                    'Klik kandidat menunggu rekonsiliasi pendapatan penyedia iklan. Bila rata-rata pendapatan per klik memenuhi ambang, member menerima Rp35 per klik valid ke saldo pending; saldo menjadi tersedia setelah dikonfirmasi admin.',
                     'Withdrawal MVP diproses manual ke bank atau e-wallet. Saat pengajuan dibuat, dana direservasi agar tidak dapat ditarik dua kali.',
                     'Withdrawal yang ditolak, gagal, atau dibatalkan saat pending akan dikembalikan ke saldo tersedia melalui ledger.',
                     'Minimum withdrawal dan biaya dapat berubah dan akan ditampilkan sebelum pengajuan dibuat.',

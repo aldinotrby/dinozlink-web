@@ -36,7 +36,7 @@ class WalletController extends Controller
                 'minimum_withdrawal_idr' => $settings->decimal('minimum_withdrawal_idr'),
                 'withdrawal_fee_idr' => $settings->decimal('withdrawal_fee_idr'),
                 'publisher_cpm_idr' => $settings->decimal('publisher_cpm_idr'),
-                'cpm_is_sample' => true,
+                'cpm_is_sample' => false,
                 'earnings' => $user->earningRecords()->with(['shortlink', 'revenueReconciliation'])->latest()->limit(50)->get()
                     ->map(fn ($earning) => Presenter::earning($earning))->values(),
                 'transactions' => $wallet->transactions()->latest('id')->limit(50)->get()

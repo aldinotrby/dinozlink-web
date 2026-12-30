@@ -2280,7 +2280,7 @@ function SettingsSection({
       <form className="grid gap-5 md:grid-cols-2" onSubmit={save}>
         <div className="rounded-3xl border border-cyan-200 bg-cyan-50 p-4 dark:border-cyan-400/20 dark:bg-cyan-400/10 md:col-span-2">
           <label className={labelClass} htmlFor="setting-publisher_cpm_idr">
-            CPM publisher — hanya contoh ilustrasi (Rp per 1.000 klik kandidat)
+            CPM member (Rp per 1.000 klik valid hasil rekonsiliasi)
           </label>
           <input
             id="setting-publisher_cpm_idr"
@@ -2292,13 +2292,12 @@ function SettingsSection({
             onChange={(e) => set('publisher_cpm_idr', e.target.value)}
           />
           <p className="mt-3 text-sm leading-6 text-slate-700 dark:text-slate-200">
-            Padanan ilustrasi: <strong>{formatIdr(perClick)} per klik kandidat</strong> (CPM ÷ 1.000).
-            Contoh target {formatIdr(35)}/klik berarti CPM {formatIdr(35000)}.
+            Padanan: <strong>{formatIdr(perClick)} per klik valid</strong> (CPM ÷ 1.000).
+            Tarif bawaan {formatIdr(35000)} berarti member menerima {formatIdr(35)}/klik valid; sisanya bagian platform.
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-            Angka ini BUKAN tarif earning dan bukan janji ke member. Earning sebenarnya ditentukan rekonsiliasi
-            pendapatan agregat provider (biasanya H+1) di tab Rekonsiliasi: pool harian dibagi rata ke klik kandidat,
-            lalu bagian publisher dikreditkan ke saldo pending.
+            Kredit member adalah nilai terkecil antara CPM ÷ 1.000 dan bagian publisher dari rata-rata pendapatan provider.
+            Klik hanya valid setelah rekonsiliasi pendapatan agregat provider (biasanya H+1) memenuhi ambang; di bawah ambang tolak tidak ada kredit.
           </p>
         </div>
 

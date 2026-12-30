@@ -41,8 +41,9 @@ return [
         'favicon.ico', 'favicon.svg', 'artikel', 'langkah', 'final', 'preview-iklan',
     ],
     'defaults' => [
-        // Sample only. This is not a promised/final publisher rate.
-        'publisher_cpm_idr' => '10000',
+        // Tarif member: Rp35 per klik valid hasil rekonsiliasi.
+        // Kredit tetap dibatasi pendapatan provider dan ambang rekonsiliasi.
+        'publisher_cpm_idr' => '35000',
         'minimum_withdrawal_idr' => '20000',
         'withdrawal_fee_idr' => '0',
         'countdown_seconds' => '5',
