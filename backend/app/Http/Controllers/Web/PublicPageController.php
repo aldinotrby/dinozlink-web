@@ -59,7 +59,7 @@ class PublicPageController extends Controller
                 'title' => 'Kebijakan Privasi',
                 'body' => [
                     'Kami menyimpan data akun, shortlink, statistik kunjungan, earning, wallet, dan withdrawal untuk menjalankan layanan.',
-                    'Alamat IP pengunjung shortlink tidak disimpan mentah secara permanen pada tabel event MVP; sistem menyimpan hash HMAC untuk deduplikasi dan anti-fraud dasar.',
+                    'Alamat IP pengunjung shortlink tidak disimpan mentah secara permanen pada tabel event; sistem menyimpan hash HMAC dari IP, subnet, cookie perangkat acak, dan sinyal perangkat browser untuk deduplikasi satu klik terhitung per link per 24 jam dan anti-fraud.',
                     'Nomor rekening atau e-wallet withdrawal disimpan terenkripsi dan hanya ditampilkan penuh kepada admin yang memproses payout manual.',
                     'Pengguna dapat meminta akses, koreksi, atau penghapusan data melalui kontak resmi, dengan pengecualian catatan keuangan yang wajib disimpan untuk audit.',
                 ],
@@ -76,7 +76,7 @@ class PublicPageController extends Controller
             'anti-fraud' => [
                 'title' => 'Kebijakan Anti-Fraud',
                 'body' => [
-                    'Klik sendiri, bot, klik berulang dalam jendela deduplikasi, manipulasi token/countdown, click farming, dan trafik otomatis tidak dihitung sebagai billable event.',
+                    'Klik sendiri, bot, klik berulang dari IP/perangkat yang sama dalam 24 jam (termasuk lewat VPN, ganti browser, atau hapus cookie), manipulasi token/countdown, click farming, dan trafik otomatis tidak dihitung sebagai klik terhitung.',
                     'Sistem dapat menandai kunjungan tidak valid dan menahan konfirmasi earning untuk peninjauan manusia.',
                     'Pengguna yang merasa terkena keputusan otomatis dapat menghubungi admin untuk meminta peninjauan.',
                 ],

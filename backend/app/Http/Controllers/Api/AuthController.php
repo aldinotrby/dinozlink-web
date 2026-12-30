@@ -8,6 +8,7 @@ use App\Services\Presenter;
 use App\Services\SecurityAuditLogger;
 use App\Services\TotpService;
 use App\Services\TurnstileService;
+use App\Services\VisitorIdentityService;
 use App\Services\WalletService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -30,6 +32,7 @@ class AuthController extends Controller
         private readonly TurnstileService $turnstile,
         private readonly TotpService $totp,
         private readonly SecurityAuditLogger $audit,
+        private readonly VisitorIdentityService $identity,
     ) {}
 
     public function securityConfig(): JsonResponse
@@ -41,6 +44,8 @@ class AuthController extends Controller
                 'require_admin_two_factor' => (bool) config('dinozlink.security.require_admin_two_factor'),
                 'turnstile_enabled' => $this->turnstile->enabled(),
                 'turnstile_site_key' => $this->turnstile->enabled() ? $this->turnstile->siteKey() : null,
+                'google_enabled' => filled(config('dinozlink.google.client_id')),
+                'google_client_id' => config('dinozlink.google.client_id') ?: null,
             ],
         ]);
     }
@@ -51,12 +56,14 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', PasswordRule::min(8)->letters()->numbers()],
+            'city' => ['required', 'string', 'min:2', 'max:100'],
+            'password' => ['required', 'confirmed', PasswordRule::min(8)->mixedCase()->numbers()->symbols()],
         ]);
 
         $user = User::query()->create([
             'name' => $data['name'],
             'email' => strtolower($data['email']),
+            'city' => trim($data['city']),
             'password' => $data['password'],
             'role' => 'user',
             'status' => 'active',
@@ -70,7 +77,7 @@ class AuthController extends Controller
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
 
-        return response()->json([
+        $response = response()->json([
             'success' => true,
             'data' => [
                 'user' => Presenter::user($user),
@@ -81,6 +88,8 @@ class AuthController extends Controller
                 ? 'Akun berhasil dibuat. Email verifikasi telah dikirim.'
                 : 'Akun berhasil dibuat. Email verifikasi belum dapat dikirim; coba kirim ulang dari Pengaturan.',
         ], 201);
+
+        return $this->withDeviceCookie($request, $user, $response);
     }
 
     public function login(Request $request): JsonResponse
@@ -125,6 +134,124 @@ class AuthController extends Controller
         }
 
         return $this->completeLogin($request, $user, $request->boolean('remember'));
+    }
+
+
+    /**
+     * Login / daftar langsung dengan akun Google.
+     *
+     * Frontend memakai Google Identity Services dan mengirim ID token
+     * (credential) ke sini. Token diverifikasi ke endpoint tokeninfo
+     * Google dan audience-nya wajib sama dengan GOOGLE_CLIENT_ID kita,
+     * jadi token untuk aplikasi lain ditolak. Akun baru dibuat otomatis
+     * (email dianggap terverifikasi oleh Google); akun lama dengan email
+     * yang sama dihubungkan ke google_id-nya.
+     */
+    public function googleLogin(Request $request): JsonResponse
+    {
+        $clientId = (string) config('dinozlink.google.client_id');
+        if ($clientId === '') {
+            throw ValidationException::withMessages([
+                'id_token' => 'Login Google belum diaktifkan. Hubungi admin DinozLink.',
+            ]);
+        }
+
+        $data = $request->validate([
+            'id_token' => ['required', 'string', 'max:4096'],
+            'city' => ['nullable', 'string', 'min:2', 'max:100'],
+        ]);
+
+        try {
+            $response = Http::timeout(10)->acceptJson()->get('https://oauth2.googleapis.com/tokeninfo', [
+                'id_token' => $data['id_token'],
+            ]);
+        } catch (Throwable) {
+            throw ValidationException::withMessages([
+                'id_token' => 'Verifikasi Google gagal dihubungi. Coba lagi sebentar.',
+            ]);
+        }
+
+        $claims = $response->successful() ? (array) $response->json() : [];
+        $emailVerified = filter_var($claims['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $valid = $response->successful()
+            && ($claims['aud'] ?? null) === $clientId
+            && in_array($claims['iss'] ?? null, ['accounts.google.com', 'https://accounts.google.com'], true)
+            && filled($claims['sub'] ?? null)
+            && filled($claims['email'] ?? null)
+            && $emailVerified
+            && (int) ($claims['exp'] ?? 0) > now()->timestamp;
+
+        if (! $valid) {
+            throw ValidationException::withMessages([
+                'id_token' => 'Token Google tidak valid atau sudah kedaluwarsa. Coba login lagi.',
+            ]);
+        }
+
+        $email = strtolower((string) $claims['email']);
+        $user = User::query()->where('google_id', (string) $claims['sub'])->first()
+            ?? User::query()->where('email', $email)->first();
+
+        if (! $user) {
+            $user = User::query()->create([
+                'name' => (string) ($claims['name'] ?? Str::before($email, '@')),
+                'email' => $email,
+                'city' => filled($data['city'] ?? null) ? trim((string) $data['city']) : null,
+                'google_id' => (string) $claims['sub'],
+                // Akun Google tidak punya kata sandi lokal; isi acak agar
+                // tidak ada kata sandi yang bisa ditebak. Pengguna dapat
+                // membuat kata sandi lewat lupa kata sandi bila mau.
+                'password' => Str::random(64),
+                'role' => 'user',
+                'status' => 'active',
+            ]);
+            $user->forceFill(['email_verified_at' => now()])->save();
+            $this->wallets->ensureWallet($user);
+            $this->audit->log($request, 'auth.registered_google', $user);
+        } else {
+            $updates = [];
+            if (! $user->google_id) {
+                $updates['google_id'] = (string) $claims['sub'];
+            }
+            if (! $user->city && filled($data['city'] ?? null)) {
+                $updates['city'] = trim((string) $data['city']);
+            }
+            if (! $user->hasVerifiedEmail()) {
+                $updates['email_verified_at'] = now();
+            }
+            if ($updates !== []) {
+                $user->forceFill($updates)->save();
+            }
+        }
+
+        if (! $user->isActive()) {
+            throw ValidationException::withMessages([
+                'id_token' => 'Akun Anda sedang ditangguhkan.',
+            ]);
+        }
+
+        if ($user->isAdmin() && $user->hasConfirmedTwoFactor()) {
+            $request->session()->regenerate();
+            $request->session()->put([
+                'two_factor_user_id' => $user->id,
+                'two_factor_remember' => false,
+                'two_factor_expires_at' => now()->addMinutes(
+                    max(1, (int) config('dinozlink.security.two_factor_challenge_expire_minutes', 5))
+                )->timestamp,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'two_factor_required' => true,
+                    'user' => null,
+                ],
+                'message' => 'Masukkan kode autentikator atau recovery code.',
+            ], 202);
+        }
+
+        $this->audit->log($request, 'auth.login_google', $user);
+
+        return $this->completeLogin($request, $user, false);
     }
 
     public function twoFactorChallenge(Request $request): JsonResponse
@@ -204,7 +331,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'email', 'max:255'],
-            'password' => ['required', 'confirmed', PasswordRule::min(8)->letters()->numbers()],
+            'password' => ['required', 'confirmed', PasswordRule::min(8)->mixedCase()->numbers()->symbols()],
             'password_confirmation' => ['required', 'string'],
         ]);
 
@@ -296,10 +423,11 @@ class AuthController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'min:2', 'max:100'],
+            'city' => ['sometimes', 'nullable', 'string', 'min:2', 'max:100'],
             'timezone' => ['sometimes', 'string', 'max:64'],
             'locale' => ['sometimes', 'in:id,en'],
             'current_password' => ['required_with:password', 'string'],
-            'password' => ['sometimes', 'confirmed', PasswordRule::min(8)->letters()->numbers()],
+            'password' => ['sometimes', 'confirmed', PasswordRule::min(8)->mixedCase()->numbers()->symbols()],
         ]);
 
         if (isset($data['password'])) {
@@ -311,7 +439,7 @@ class AuthController extends Controller
             $user->password = $data['password'];
             $user->remember_token = Str::random(60);
         }
-        foreach (['name', 'timezone', 'locale'] as $field) {
+        foreach (['name', 'city', 'timezone', 'locale'] as $field) {
             if (array_key_exists($field, $data)) {
                 $user->{$field} = $data[$field];
             }
@@ -489,11 +617,35 @@ class AuthController extends Controller
         $request->session()->regenerate();
         $this->wallets->ensureWallet($user);
 
-        return response()->json([
+        $response = response()->json([
             'success' => true,
             'data' => ['user' => Presenter::user($user)],
             'message' => 'Berhasil masuk.',
         ]);
+
+        return $this->withDeviceCookie($request, $user, $response);
+    }
+
+    /**
+     * Tanam cookie perangkat bila belum ada dan catat hash perangkat
+     * terakhir pemilik akun login. Dipakai anti-fraud untuk menolak
+     * self-click dari perangkat pemilik walau ia sudah logout.
+     */
+    private function withDeviceCookie(Request $request, User $user, JsonResponse $response): JsonResponse
+    {
+        $cookie = $this->identity->deviceCookie($request);
+        $deviceHash = $cookie
+            ? $this->identity->hash('device|'.$cookie->getValue())
+            : $this->identity->deviceHash($request);
+
+        if ($deviceHash && $user->last_login_device_hash !== $deviceHash) {
+            $user->forceFill(['last_login_device_hash' => $deviceHash])->save();
+        }
+        if ($cookie) {
+            $response->headers->setCookie($cookie);
+        }
+
+        return $response;
     }
 
     private function sendVerification(User $user): bool

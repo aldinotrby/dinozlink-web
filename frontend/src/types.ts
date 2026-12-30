@@ -2,6 +2,8 @@ export interface User {
   id: string
   name: string
   email: string
+  city: string | null
+  auth_provider: 'email' | 'google'
   role: 'user' | 'admin'
   status: 'active' | 'suspended'
   suspended_reason: string | null
@@ -289,6 +291,8 @@ export interface SecurityConfig {
   require_admin_two_factor: boolean
   turnstile_enabled: boolean
   turnstile_site_key: string | null
+  google_enabled: boolean
+  google_client_id: string | null
 }
 
 /* ---------- Rekonsiliasi pendapatan provider ---------- */

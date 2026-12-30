@@ -42,8 +42,9 @@ class AccountSecurityTest extends TestCase
         $this->postJson('/api/auth/register', [
             'name' => 'Publisher Aman',
             'email' => 'aman@example.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'city' => 'Malang',
+            'password' => 'Password#123',
+            'password_confirmation' => 'Password#123',
         ])->assertCreated()
             ->assertJsonPath('data.email_verification_sent', true)
             ->assertJsonPath('data.user.email_verified', false);
@@ -92,8 +93,8 @@ class AccountSecurityTest extends TestCase
         $this->postJson('/api/auth/reset-password', [
             'token' => $token,
             'email' => 'reset@example.com',
-            'password' => 'passwordbaru456',
-            'password_confirmation' => 'passwordbaru456',
+            'password' => 'PasswordBaru#456',
+            'password_confirmation' => 'PasswordBaru#456',
         ])->assertOk();
 
         $this->postJson('/api/auth/login', [
@@ -102,7 +103,7 @@ class AccountSecurityTest extends TestCase
         ])->assertUnprocessable();
         $this->postJson('/api/auth/login', [
             'email' => 'reset@example.com',
-            'password' => 'passwordbaru456',
+            'password' => 'PasswordBaru#456',
         ])->assertOk();
     }
 
@@ -207,5 +208,79 @@ class AccountSecurityTest extends TestCase
             'password' => 'password123',
             'turnstile_token' => 'valid-token',
         ])->assertOk();
+    }
+
+    public function test_registration_requires_strong_password_and_city(): void
+    {
+        // Tanpa huruf kapital dan simbol -> ditolak.
+        $this->postJson('/api/auth/register', [
+            'name' => 'Publisher Lemah',
+            'email' => 'lemah@example.com',
+            'city' => 'Kediri',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertUnprocessable()->assertJsonValidationErrors('password');
+
+        // Tanpa domisili/kota -> ditolak.
+        $this->postJson('/api/auth/register', [
+            'name' => 'Publisher Tanpa Kota',
+            'email' => 'tanpakota@example.com',
+            'password' => 'Password#123',
+            'password_confirmation' => 'Password#123',
+        ])->assertUnprocessable()->assertJsonValidationErrors('city');
+    }
+
+    public function test_google_login_creates_member_with_city_and_links_existing_account(): void
+    {
+        config(['dinozlink.google.client_id' => 'dinozlink-test.apps.googleusercontent.com']);
+        Http::fake([
+            'oauth2.googleapis.com/tokeninfo*' => Http::response([
+                'aud' => 'dinozlink-test.apps.googleusercontent.com',
+                'iss' => 'https://accounts.google.com',
+                'sub' => 'google-sub-123',
+                'email' => 'googleuser@example.com',
+                'email_verified' => 'true',
+                'name' => 'Google User',
+                'exp' => (string) (now()->timestamp + 3600),
+            ]),
+        ]);
+
+        $this->postJson('/api/auth/google', [
+            'id_token' => 'token-valid',
+            'city' => 'Blitar',
+        ])->assertOk()
+            ->assertJsonPath('data.user.email', 'googleuser@example.com')
+            ->assertJsonPath('data.user.city', 'Blitar')
+            ->assertJsonPath('data.user.auth_provider', 'google')
+            ->assertJsonPath('data.user.email_verified', true);
+
+        $user = User::query()->where('email', 'googleuser@example.com')->firstOrFail();
+        $this->assertSame('google-sub-123', $user->google_id);
+        $this->assertDatabaseHas('wallets', ['user_id' => $user->id]);
+
+        // Login Google kedua memakai akun yang sama, bukan membuat baru.
+        $this->postJson('/api/auth/logout')->assertOk();
+        $this->postJson('/api/auth/google', ['id_token' => 'token-valid'])
+            ->assertOk()->assertJsonPath('data.user.id', $user->public_id);
+        $this->assertSame(1, User::query()->where('email', 'googleuser@example.com')->count());
+    }
+
+    public function test_google_login_rejects_token_for_other_audience(): void
+    {
+        config(['dinozlink.google.client_id' => 'dinozlink-test.apps.googleusercontent.com']);
+        Http::fake([
+            'oauth2.googleapis.com/tokeninfo*' => Http::response([
+                'aud' => 'aplikasi-lain.apps.googleusercontent.com',
+                'iss' => 'https://accounts.google.com',
+                'sub' => 'google-sub-999',
+                'email' => 'penyusup@example.com',
+                'email_verified' => 'true',
+                'exp' => (string) (now()->timestamp + 3600),
+            ]),
+        ]);
+
+        $this->postJson('/api/auth/google', ['id_token' => 'token-aplikasi-lain'])
+            ->assertUnprocessable()->assertJsonValidationErrors('id_token');
+        $this->assertDatabaseMissing('users', ['email' => 'penyusup@example.com']);
     }
 }

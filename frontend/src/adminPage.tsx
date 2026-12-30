@@ -470,10 +470,10 @@ function MembersSection({ notify, refreshOverview }: SectionProps) {
       <Card>
         <h2 className="mb-1 text-lg font-black text-slate-950 dark:text-white">Member publisher</h2>
         <p className="mb-5 text-sm text-slate-500 dark:text-slate-400">
-          Cari berdasarkan nama/email, saring status, lalu buka detail untuk wallet, statistik, dan aksi akun.
+          Cari berdasarkan nama/email/domisili, saring status, lalu buka detail untuk wallet, statistik, dan aksi akun.
         </p>
         <div className="mb-5 grid gap-3 sm:grid-cols-[1fr_190px_190px]">
-          <SearchField value={search} onChange={setSearch} label="Cari member" placeholder="Cari nama atau email member..." />
+          <SearchField value={search} onChange={setSearch} label="Cari member" placeholder="Cari nama, email, atau domisili member..." />
           <select aria-label="Filter status member" className={inputClass} value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Semua status</option>
             <option value="active">Aktif</option>
@@ -496,6 +496,7 @@ function MembersSection({ notify, refreshOverview }: SectionProps) {
               <thead>
                 <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400 dark:border-white/10">
                   <th className="py-3 pr-4 font-extrabold">Member</th>
+                  <th className="py-3 pr-4 font-extrabold">Domisili</th>
                   <th className="py-3 pr-4 font-extrabold">Peran</th>
                   <th className="py-3 pr-4 font-extrabold">Status</th>
                   <th className="py-3 pr-4 font-extrabold">Link</th>
@@ -512,6 +513,7 @@ function MembersSection({ notify, refreshOverview }: SectionProps) {
                       <p className="text-slate-500 dark:text-slate-400">{user.email}</p>
                       {user.suspended_reason && <p className="text-xs text-red-600 dark:text-red-300">{user.suspended_reason}</p>}
                     </td>
+                    <td className="py-3 pr-4 font-semibold text-slate-700 dark:text-slate-200">{user.city || '—'}</td>
                     <td className="py-3 pr-4">
                       <Badge tone={user.role === 'admin' ? 'cyan' : 'slate'}>{user.role === 'admin' ? 'Admin' : 'Member'}</Badge>
                     </td>
@@ -550,7 +552,7 @@ function MembersSection({ notify, refreshOverview }: SectionProps) {
                 <Badge tone={statusTone(detail.user.status)}>{statusLabel(detail.user.status)}</Badge>
               </h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                {detail.user.email} · Terdaftar {formatDate(detail.user.created_at)} ·{' '}
+                {detail.user.email} · Domisili {detail.user.city || 'belum diisi'} · Masuk via {detail.user.auth_provider === 'google' ? 'Google' : 'email'} · Terdaftar {formatDate(detail.user.created_at)} ·{' '}
                 {detail.user.email_verified ? 'Email terverifikasi' : 'Email belum terverifikasi'} ·{' '}
                 {detail.user.two_factor_enabled ? '2FA aktif' : '2FA belum aktif'}
               </p>

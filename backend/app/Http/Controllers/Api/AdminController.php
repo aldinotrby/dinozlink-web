@@ -76,7 +76,7 @@ class AdminController extends Controller
     {
         $query = User::query()->with('wallet')->withCount('shortlinks')->latest();
         if ($search = trim((string) $request->query('search', ''))) {
-            $query->where(fn ($q) => $q->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%'));
+            $query->where(fn ($q) => $q->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%')->orWhere('city', 'like', '%'.$search.'%'));
         }
         if ($status = $request->query('status')) {
             $query->where('status', $status);
