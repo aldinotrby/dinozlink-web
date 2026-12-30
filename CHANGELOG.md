@@ -4,6 +4,33 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.2.1] - 2026-12-30
+
+CPM member menjadi Rp35.000 per 1.000 klik valid hasil rekonsiliasi.
+
+### Diubah
+
+- **Tarif member Rp35 per klik valid**: CPM publisher bawaan naik dari
+  contoh Rp10.000 menjadi **Rp35.000**. Member menerima Rp35 untuk setiap
+  klik yang lolos rekonsiliasi; selisih pendapatan provider di atas itu
+  adalah bagian platform.
+- Ambang rekonsiliasi tidak berubah: rata-rata pendapatan provider
+  **≥ Rp60/klik** valid, **< Rp50/klik** tidak valid, dan
+  **Rp50–59,99/klik** ditahan untuk keputusan admin. Kredit tetap
+  `min(CPM/1000, rata-rata × bagian publisher 70%)`, sehingga pada
+  gross Rp50 yang disetujui member menerima tepat Rp35.
+- Landing, kalkulator, FAQ, kebijakan pembayaran, dashboard, dan panel
+  admin memakai tarif Rp35.000/Rp35 secara konsisten, tetap dengan
+  penjelasan earning hanya lahir setelah rekonsiliasi memenuhi ambang.
+  Contoh kalkulator: 50.000 klik valid = Rp1.750.000.
+
+### Catatan upgrade
+
+Ada migration pembaruan setting. Jalankan `git pull origin main`, lalu
+`cd backend` dan `php artisan migrate` (bukan `migrate:fresh`), lalu
+restart backend/frontend. Database yang masih memakai CPM contoh lama
+Rp10.000 otomatis menjadi Rp35.000; nilai CPM custom lain tidak ditimpa.
+
 ## [1.2.0] - 2026-12-30
 
 Verifikasi email OTP 6 digit dan email terverifikasi menjadi syarat

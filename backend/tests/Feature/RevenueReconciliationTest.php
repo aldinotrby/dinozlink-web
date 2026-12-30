@@ -63,6 +63,23 @@ class RevenueReconciliationTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('reconciliation_reject_threshold_idr');
     }
 
+    public function test_member_cpm_migration_updates_old_sample_but_preserves_custom(): void
+    {
+        $migration = require database_path('migrations/2026_12_30_200000_update_member_cpm_to_35000.php');
+
+        $this->setSetting('publisher_cpm_idr', '10000');
+        $migration->up();
+        $this->assertSame('35000', Setting::query()->where('key', 'publisher_cpm_idr')->value('value'));
+
+        $this->setSetting('publisher_cpm_idr', '12345');
+        $migration->up();
+        $this->assertSame('12345', Setting::query()->where('key', 'publisher_cpm_idr')->value('value'));
+
+        Setting::query()->where('key', 'publisher_cpm_idr')->delete();
+        $migration->up();
+        $this->assertSame('35000', Setting::query()->where('key', 'publisher_cpm_idr')->value('value'));
+    }
+
     public function test_per_stage_timers_are_enforced_by_server_and_final_has_no_generate(): void
     {
         $owner = User::factory()->create();
@@ -143,8 +160,8 @@ class RevenueReconciliationTest extends TestCase
         $this->assertDatabaseHas('earning_records', [
             'user_id' => $owner->id,
             'status' => 'awaiting_reconciliation',
-            'amount' => '10.000000',
-            'estimated_amount' => '10.000000',
+            'amount' => '35.000000',
+            'estimated_amount' => '35.000000',
             'reconciliation_date' => now((string) config('app.timezone'))->toDateString(),
         ]);
         $this->assertSame(0, WalletTransaction::query()->count());
@@ -157,12 +174,12 @@ class RevenueReconciliationTest extends TestCase
         $this->actingAs($owner)->getJson('/api/dashboard')->assertOk()
             ->assertJsonPath('data.summary.candidate_clicks', 1)
             ->assertJsonPath('data.summary.awaiting_reconciliation_count', 1)
-            ->assertJsonPath('data.summary.awaiting_reconciliation_amount', '10.000000')
+            ->assertJsonPath('data.summary.awaiting_reconciliation_amount', '35.000000')
             ->assertJsonPath('data.summary.reconciliation_rejected_count', 0);
         $this->actingAs($owner)->getJson('/api/wallet')->assertOk()
             ->assertJsonPath('data.summary.candidate_earnings_count', 1)
             ->assertJsonPath('data.earnings.0.status', 'awaiting_reconciliation')
-            ->assertJsonPath('data.earnings.0.estimated_amount', '10.000000');
+            ->assertJsonPath('data.earnings.0.estimated_amount', '35.000000');
     }
 
     public function test_average_at_least_60_approves_once_and_is_idempotent(): void
@@ -194,12 +211,12 @@ class RevenueReconciliationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', 'approved')
             ->assertJsonPath('data.approved_count', 2)
-            ->assertJsonPath('data.credit_per_click_idr', '10.000000');
+            ->assertJsonPath('data.credit_per_click_idr', '35.000000');
 
         $this->assertSame(2, EarningRecord::query()->where('status', 'estimated')->count());
         $this->assertDatabaseHas('wallets', [
             'user_id' => $owner->id,
-            'pending_balance' => '20.000000',
+            'pending_balance' => '70.000000',
             'available_balance' => '0.000000',
         ]);
         $this->assertSame(2, ShortlinkEvent::query()->where('status', 'valid_click')->count());
@@ -211,9 +228,37 @@ class RevenueReconciliationTest extends TestCase
             ->assertOk()->assertJsonPath('data.status', 'approved');
         $this->assertDatabaseHas('wallets', [
             'user_id' => $owner->id,
-            'pending_balance' => '20.000000',
+            'pending_balance' => '70.000000',
         ]);
         $this->assertSame(2, WalletTransaction::query()->where('type', 'earning_pending')->count());
+    }
+
+    public function test_member_cpm_35000_pays_35_at_gross_60_89_and_approved_50(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $owner = User::factory()->create();
+
+        foreach ([['2026-12-10', '60'], ['2026-12-11', '89']] as [$date, $gross]) {
+            $earning = $this->makeCandidate($owner, $date);
+            $this->makeReport($date, $gross);
+            $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', ['date' => $date])
+                ->assertOk()
+                ->assertJsonPath('data.status', 'approved')
+                ->assertJsonPath('data.credit_per_click_idr', '35.000000');
+            $this->assertSame('35.000000', (string) $earning->fresh()->amount);
+        }
+
+        $heldDate = '2026-12-12';
+        $held = $this->makeCandidate($owner, $heldDate);
+        $this->makeReport($heldDate, '50');
+        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', ['date' => $heldDate])
+            ->assertOk()->assertJsonPath('data.status', 'held');
+        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', [
+            'date' => $heldDate, 'decision' => 'approve',
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'approved')
+            ->assertJsonPath('data.credit_per_click_idr', '35.000000');
+        $this->assertSame('35.000000', (string) $held->fresh()->amount);
     }
 
     public function test_credit_is_capped_by_publisher_share_of_average(): void
@@ -289,7 +334,7 @@ class RevenueReconciliationTest extends TestCase
         $this->assertSame('estimated', $held->fresh()->status);
         $this->assertDatabaseHas('wallets', [
             'user_id' => $owner->id,
-            'pending_balance' => '10.000000',
+            'pending_balance' => '35.000000',
         ]);
 
         // Pita tahan lain diputuskan manual reject.
@@ -384,7 +429,7 @@ class RevenueReconciliationTest extends TestCase
             ->postJson('/api/admin/reconciliation/process', ['date' => $date])
             ->assertOk()->assertJsonPath('data.status', 'approved')
             ->json('data.id');
-        $this->assertDatabaseHas('wallets', ['user_id' => $owner->id, 'pending_balance' => '10.000000']);
+        $this->assertDatabaseHas('wallets', ['user_id' => $owner->id, 'pending_balance' => '35.000000']);
 
         // Reverse: debit pending, earning kembali awaiting.
         $this->actingAs($admin)->postJson("/api/admin/reconciliation/{$publicId}/reverse")
@@ -400,7 +445,7 @@ class RevenueReconciliationTest extends TestCase
             ->assertOk()->assertJsonPath('data.status', 'reversed');
         $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', ['date' => $date])
             ->assertOk()->assertJsonPath('data.status', 'approved');
-        $this->assertDatabaseHas('wallets', ['user_id' => $owner->id, 'pending_balance' => '10.000000']);
+        $this->assertDatabaseHas('wallets', ['user_id' => $owner->id, 'pending_balance' => '35.000000']);
         $this->assertSame(1, ShortlinkEvent::query()->where('status', 'billable_event')->count());
 
         // Setelah confirmed ke saldo tersedia, reversal diblokir.
@@ -478,8 +523,8 @@ class RevenueReconciliationTest extends TestCase
     private function makeCandidate(
         User $owner,
         string $date,
-        string $estimate = '10.000000',
-        string $cpm = '10000.000000',
+        string $estimate = '35.000000',
+        string $cpm = '35000.000000',
     ): EarningRecord {
         $link = Shortlink::factory()->for($owner)->create([
             'destination_url' => 'https://example.com/tujuan',
