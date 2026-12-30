@@ -29,7 +29,6 @@
         .brand img{height:92px;width:auto;object-fit:contain;margin:0 auto}
         h1{font-size:clamp(30px,6vw,46px);letter-spacing:-.045em;margin:18px 0 10px;color:#0b2a3f}
         p{color:#527488;line-height:1.7}
-        .destination{word-break:break-all;background:#eef8fb;border:1px solid rgba(14,143,168,.24);border-radius:16px;padding:14px;color:#14425e;font-size:14px;font-weight:650}
         .ad{min-height:180px;margin:24px 0;border:1.5px dashed rgba(14,143,168,.5);border-radius:22px;background:#eef8fb;display:grid;place-items:center;padding:22px;color:#0a6e82}
         .ad strong{display:block;font-size:18px;margin-bottom:6px;color:#0b2a3f}
         .ad small{color:#527488;line-height:1.6}
@@ -56,8 +55,7 @@
 <main class="card">
     <div class="brand"><img src="{{ asset('images/logo-dinozlink.svg') }}" alt="Logo DinozLink" width="109" height="92"></div>
     <h1>Tautan Anda hampir siap.</h1>
-    <p>Anda akan diarahkan ke alamat berikut setelah hitung mundur selesai. Tombol lanjut divalidasi oleh server.</p>
-    <div class="destination">{{ $link->destination_url }}</div>
+    <p>Anda akan diarahkan ke tautan tujuan setelah hitung mundur selesai. Tombol lanjut divalidasi oleh server.</p>
 
     <section class="ad" aria-label="Ruang iklan">
         @if (!empty($adSlot['html']))

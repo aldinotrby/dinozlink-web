@@ -114,6 +114,51 @@ class ArticleFlowTest extends TestCase
         $this->assertSame(1, ShortlinkEvent::query()->where('status', 'candidate_click')->count());
     }
 
+    public function test_destination_url_never_appears_on_article_final_or_interstitial_pages(): void
+    {
+        $owner = User::factory()->create();
+        $destination = 'https://tujuan-rahasia.example.org/watch?v=JANGAN-BOCOR';
+        $link = Shortlink::factory()->for($owner)->create([
+            'code' => 'rahasia123',
+            'destination_url' => $destination,
+        ]);
+
+        // Artikel 1-3 dan halaman final tidak boleh memuat URL/host tujuan
+        // dalam bentuk apa pun (teks, href, title, data attribute, komentar)
+        // sebelum pengunjung menekan tombol tujuan.
+        $page = $this->visit($link)->assertOk();
+        foreach ([1, 2, 3] as $stage) {
+            $page->assertDontSee($destination, false)
+                ->assertDontSee('tujuan-rahasia.example.org', false)
+                ->assertDontSee('JANGAN-BOCOR', false);
+            $page = $this->advance($link, $page)->assertOk();
+        }
+
+        $page->assertSee('Klik untuk ke Link Tujuan')
+            ->assertDontSee('Anda akan diarahkan ke', false)
+            ->assertDontSee($destination, false)
+            ->assertDontSee('tujuan-rahasia.example.org', false)
+            ->assertDontSee('JANGAN-BOCOR', false);
+
+        // Interstitial lama juga tidak menampilkan URL tujuan.
+        $interstitial = view('redirect.interstitial', [
+            'link' => $link,
+            'token' => 'token-uji',
+            'countdown' => 5,
+            'minWaitTimestamp' => now()->addSeconds(5)->timestamp,
+            'frontendUrl' => 'http://localhost:5173',
+            'adSlot' => ['html' => null, 'label' => 'Ruang iklan'],
+        ])->render();
+        $this->assertStringNotContainsString($destination, $interstitial);
+        $this->assertStringNotContainsString('tujuan-rahasia.example.org', $interstitial);
+        $this->assertStringNotContainsString('JANGAN-BOCOR', $interstitial);
+
+        // Redirect server-side setelah tombol tujuan tetap menuju URL asli.
+        $finalToken = $this->extractToken($page->getContent());
+        $this->postAsVisitor('/'.$link->code.'/tujuan', ['token' => $finalToken])
+            ->assertRedirect($destination);
+    }
+
     public function test_article_and_final_use_compact_footer_and_small_continue_button(): void
     {
         $link = $this->makeLink(User::factory()->create(), 'footer123');
