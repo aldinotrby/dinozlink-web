@@ -6,7 +6,9 @@ use App\Http\Controllers\Api\AdminArticleController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AdminReconciliationController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AdminHelpChannelController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\HelpController;
 use App\Http\Controllers\Api\ShortlinkController;
 use App\Http\Controllers\Api\WalletController;
 use App\Http\Controllers\Api\WithdrawalController;
@@ -48,6 +50,7 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
                 Route::patch('/shortlinks/{publicId}', [ShortlinkController::class, 'update']);
                 Route::delete('/shortlinks/{publicId}', [ShortlinkController::class, 'destroy']);
 
+                Route::get('/help', HelpController::class);
                 Route::get('/wallet', WalletController::class);
                 Route::get('/withdrawals', [WithdrawalController::class, 'index']);
                 Route::post('/withdrawals', [WithdrawalController::class, 'store']);
@@ -67,6 +70,12 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
                 Route::post('/ad-slots', [AdminAdSlotController::class, 'store']);
                 Route::patch('/ad-slots/{publicId}', [AdminAdSlotController::class, 'update']);
                 Route::delete('/ad-slots/{publicId}', [AdminAdSlotController::class, 'destroy']);
+                Route::get('/help-channels', [AdminHelpChannelController::class, 'index']);
+                Route::post('/help-channels', [AdminHelpChannelController::class, 'store']);
+                Route::post('/help-channels/reorder', [AdminHelpChannelController::class, 'reorder']);
+                Route::patch('/help-channels/{publicId}', [AdminHelpChannelController::class, 'update']);
+                Route::delete('/help-channels/{publicId}', [AdminHelpChannelController::class, 'destroy']);
+                Route::patch('/help/content', [AdminHelpChannelController::class, 'updateContent']);
                 Route::get('/articles', [AdminArticleController::class, 'index']);
                 Route::patch('/articles/{publicId}', [AdminArticleController::class, 'update']);
                 Route::get('/shortlinks', [AdminController::class, 'links']);

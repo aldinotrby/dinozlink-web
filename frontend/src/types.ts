@@ -229,6 +229,45 @@ export interface AdSlot {
   updated_at: string | null
 }
 
+/* ---------- Bantuan ---------- */
+
+export type HelpChannelType =
+  | 'whatsapp_admin'
+  | 'whatsapp_group'
+  | 'whatsapp_channel'
+  | 'email'
+  | 'telegram'
+  | 'custom_link'
+
+export interface HelpChannel {
+  id: string
+  type: HelpChannelType
+  label: string
+  description: string | null
+  button_text: string | null
+  display_value: string | null
+  action_url: string | null
+  sort_order: number
+  is_active: boolean
+  /** Hanya dikirim ke panel admin untuk formulir. */
+  value?: string | null
+  url?: string | null
+  prefilled_message?: string | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export interface HelpContent {
+  help_title: string
+  help_intro: string
+  help_service_hours: string
+}
+
+export interface HelpData {
+  content: HelpContent
+  channels: HelpChannel[]
+}
+
 export interface Article {
   id: string
   stage: number
