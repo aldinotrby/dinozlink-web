@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Copy, KeyRound, MailCheck, ShieldCheck } from 'lucide-react'
-import { api, jsonBody } from './api'
+import { ApiError, api, jsonBody } from './api'
 import type { SecurityConfig, User } from './types'
 import {
   Badge,
@@ -295,8 +295,19 @@ export function AccountSecurityCard({
   const [saving, setSaving] = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
   const [code, setCode] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [otpSent, setOtpSent] = useState(false)
+  const [otpCooldown, setOtpCooldown] = useState(0)
   const [enrollment, setEnrollment] = useState<{ secret: string; otpauth_url: string } | null>(null)
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([])
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return
+    const timer = window.setInterval(() => {
+      setOtpCooldown((seconds) => Math.max(0, seconds - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [otpCooldown])
 
   async function run(action: () => Promise<string>) {
     setSaving(true)
@@ -311,14 +322,43 @@ export function AccountSecurityCard({
     }
   }
 
-  async function resendVerification() {
+  async function sendOtp() {
+    setSaving(true)
+    setError('')
+    setMessage('')
+    try {
+      const response = await api<{ user: User; otp_retry_after_seconds?: number }>(
+        '/api/auth/email/verification-notification',
+        { method: 'POST', body: jsonBody({}) },
+      )
+      onUserChange(response.data.user)
+      setOtpSent(true)
+      setOtpCooldown(response.data.otp_retry_after_seconds ?? 60)
+      setMessage(response.message ?? 'Kode OTP dikirim ke email Anda.')
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'otp_cooldown') {
+        const data = err.data as { otp_retry_after_seconds?: number } | undefined
+        setOtpSent(true)
+        setOtpCooldown(data?.otp_retry_after_seconds ?? 60)
+      }
+      setError(err instanceof Error ? err.message : 'Kode OTP gagal dikirim.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function verifyOtp(event: FormEvent) {
+    event.preventDefault()
     await run(async () => {
-      const response = await api<{ user: User }>('/api/auth/email/verification-notification', {
+      const response = await api<{ user: User }>('/api/auth/email/verify-otp', {
         method: 'POST',
-        body: jsonBody({}),
+        body: jsonBody({ code: otpCode }),
       })
       onUserChange(response.data.user)
-      return response.message ?? 'Email verifikasi dikirim.'
+      setOtpCode('')
+      setOtpSent(false)
+      setOtpCooldown(0)
+      return response.message ?? 'Email berhasil diverifikasi.'
     })
   }
 
@@ -394,7 +434,7 @@ export function AccountSecurityCard({
         <div>
           <h2 className="text-lg font-black text-slate-950 dark:text-white">Keamanan akun</h2>
           <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Verifikasi email membantu pemulihan akun. Admin juga dapat mengaktifkan autentikasi dua faktor (2FA).
+            Verifikasi email memakai kode OTP 6 digit dan menjadi syarat withdrawal. Admin juga dapat mengaktifkan autentikasi dua faktor (2FA).
           </p>
         </div>
       </div>
@@ -402,26 +442,66 @@ export function AccountSecurityCard({
       {message && <div className="mt-5"><SuccessBox message={message} /></div>}
       {error && <div className="mt-5"><ErrorBox message={error} /></div>}
 
-      <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-slate-200 p-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <MailCheck className="mt-0.5 h-5 w-5 text-cyan-600 dark:text-cyan-300" />
-          <div>
-            <p className="font-black text-slate-950 dark:text-white">{user.email}</p>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              {user.email_verified ? 'Email sudah terverifikasi.' : 'Email belum terverifikasi.'}
-            </p>
+      <div className="mt-5 rounded-2xl border border-slate-200 p-4 dark:border-white/10">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <MailCheck className="mt-0.5 h-5 w-5 text-cyan-600 dark:text-cyan-300" />
+            <div>
+              <p className="font-black text-slate-950 dark:text-white">{user.email}</p>
+              <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
+                {user.email_verified
+                  ? 'Email sudah terverifikasi. Withdrawal dapat diajukan.'
+                  : 'Email belum terverifikasi. Verifikasi email adalah syarat untuk bisa withdrawal.'}
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
           <Badge tone={user.email_verified ? 'green' : 'sky'}>
             {user.email_verified ? 'Terverifikasi' : 'Belum terverifikasi'}
           </Badge>
-          {!user.email_verified && (
-            <button type="button" className={secondaryButtonClass} disabled={saving} onClick={() => void resendVerification()}>
-              Kirim ulang
-            </button>
-          )}
         </div>
+
+        {!user.email_verified && (
+          <div className="mt-4 border-t border-slate-100 pt-4 dark:border-white/10">
+            <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
+              Klik <strong>Kirim kode</strong>, lalu masukkan kode OTP 6 digit yang dikirim ke email di atas.
+              Kode berlaku 10 menit dan hanya dapat dipakai sekali.
+            </p>
+            <form className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={verifyOtp}>
+              <div className="sm:w-56">
+                <label className={labelClass} htmlFor="email-otp-code">Kode OTP</label>
+                <input
+                  id="email-otp-code"
+                  className={`${inputClass} text-center text-lg font-black tracking-[0.35em]`}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  required
+                  value={otpCode}
+                  onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="------"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button className={primaryButtonClass} disabled={saving || otpCode.length !== 6}>
+                  Verifikasi
+                </button>
+                <button
+                  type="button"
+                  className={secondaryButtonClass}
+                  disabled={saving || otpCooldown > 0}
+                  onClick={() => void sendOtp()}
+                >
+                  {otpCooldown > 0
+                    ? `Kirim ulang (${otpCooldown} dtk)`
+                    : otpSent
+                      ? 'Kirim ulang kode'
+                      : 'Kirim kode'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
       </div>
 
       {user.role === 'admin' && (

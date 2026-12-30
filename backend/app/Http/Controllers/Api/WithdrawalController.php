@@ -33,6 +33,20 @@ class WithdrawalController extends Controller
 
     public function store(Request $request, SettingsService $settings, WalletService $wallets): JsonResponse
     {
+        // Syarat keras withdrawal: email member wajib terverifikasi
+        // (OTP email, login Google terverifikasi, atau verifikasi
+        // manual admin). Ditolak sebelum validasi/reservasi saldo agar
+        // dana tidak pernah terkunci untuk pengajuan yang tidak sah.
+        // Withdrawal lama yang sudah pending tidak dibatalkan
+        // retroaktif dan tetap dapat diproses admin.
+        if (! $request->user()->fresh()->hasVerifiedEmail()) {
+            return response()->json([
+                'success' => false,
+                'code' => 'email_verification_required',
+                'message' => 'Verifikasi email dulu sebelum withdrawal. Buka Pengaturan → Keamanan akun, kirim kode OTP ke email Anda, lalu masukkan kodenya.',
+            ], 403);
+        }
+
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:1'],
             'method' => ['required', Rule::in(['bank', 'ewallet'])],

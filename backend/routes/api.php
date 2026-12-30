@@ -33,7 +33,9 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
     Route::middleware(['active.user'])->group(function (): void {
         Route::patch('/auth/profile', [AuthController::class, 'updateProfile']);
         Route::post('/auth/email/verification-notification', [AuthController::class, 'resendVerification'])
-            ->middleware('throttle:3,1');
+            ->middleware('throttle:5,1');
+        Route::post('/auth/email/verify-otp', [AuthController::class, 'verifyEmailOtp'])
+            ->middleware('throttle:10,1');
         Route::post('/auth/two-factor/enroll', [AuthController::class, 'enrollTwoFactor'])->middleware('throttle:10,1');
         Route::post('/auth/two-factor/confirm', [AuthController::class, 'confirmTwoFactor'])->middleware('throttle:10,1');
         Route::post('/auth/two-factor/recovery-codes', [AuthController::class, 'regenerateRecoveryCodes'])->middleware('throttle:10,1');
