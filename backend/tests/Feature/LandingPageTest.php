@@ -17,7 +17,7 @@ class LandingPageTest extends TestCase
             'app.url' => 'http://dinozlink.test',
             'dinozlink.frontend_url' => 'http://localhost:5173',
         ]);
-        Setting::query()->updateOrCreate(['key' => 'publisher_cpm_idr'], ['value' => '10000']);
+        Setting::query()->updateOrCreate(['key' => 'publisher_cpm_idr'], ['value' => '35000']);
         Setting::query()->updateOrCreate(['key' => 'minimum_withdrawal_idr'], ['value' => '20000']);
     }
 
@@ -42,7 +42,10 @@ class LandingPageTest extends TestCase
             ->assertSee('Wallet ledger transparan', false)
             ->assertSee('Dashboard publisher', false)
             ->assertSee('Kalkulator estimasi', false)
-            ->assertSee('Tarif contoh &amp; pembayaran', false)
+            ->assertSee('Tarif member &amp; pembayaran', false)
+            ->assertSee('Rp35.000', false)
+            ->assertSee('Rp35', false)
+            ->assertSee('50.000 klik valid = Rp1.750.000', false)
             ->assertSee('Tidak semua klik', false)
             ->assertSee('Klik kandidat', false)
             ->assertSee('Untuk siapa', false)
@@ -60,7 +63,7 @@ class LandingPageTest extends TestCase
             ->assertOk()
             ->assertSee('Rp12.500', false)
             ->assertSee('Rp50.000', false)
-            ->assertSee('bukan tarif final atau jaminan penghasilan', false)
+            ->assertSee('earning hanya lahir setelah rekonsiliasi pendapatan provider memenuhi ambang', false)
             ->assertSee('id="billable-range"', false)
             ->assertSee('id="calc-amount"', false)
             ->assertDontSee('testimoni', false);

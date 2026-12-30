@@ -320,7 +320,7 @@
     <div class="section-head reveal">
         <span class="eyebrow">Kalkulator estimasi</span>
         <h2>Hitung potensi earning <span class="accent">dengan asumsi terbuka.</span></h2>
-        <p class="lead">Geser jumlah klik valid hasil rekonsiliasi untuk melihat estimasi berdasarkan CPM contoh yang sedang dikonfigurasi. Ini alat perencanaan, bukan janji pembayaran.</p>
+        <p class="lead">Geser jumlah klik valid hasil rekonsiliasi untuk melihat estimasi berdasarkan CPM member yang sedang dikonfigurasi. Ini alat perencanaan; earning hanya lahir setelah rekonsiliasi pendapatan provider memenuhi ambang.</p>
     </div>
     <div class="calc">
         <div class="card reveal">
@@ -339,17 +339,17 @@
             <div class="calc-result" aria-live="polite">
                 <small>Estimasi earning per bulan</small>
                 <div class="amount" id="calc-amount">Rp{{ number_format((float) $cpmSample * 10, 0, ',', '.') }}</div>
-                <p id="calc-note">Berdasarkan CPM contoh Rp{{ number_format((float) $cpmSample, 0, ',', '.') }} per 1.000 klik valid hasil rekonsiliasi. Klik kandidat yang pool pendapatan iklannya di bawah ambang tidak masuk pending.</p>
+                <p id="calc-note">Berdasarkan CPM member Rp{{ number_format((float) $cpmSample, 0, ',', '.') }} per 1.000 klik valid hasil rekonsiliasi (Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik). Contoh: 50.000 klik valid = Rp{{ number_format((float) $cpmSample * 50, 0, ',', '.') }}. Klik kandidat yang pool pendapatan iklannya di bawah ambang tidak masuk pending.</p>
             </div>
         </div>
-        <aside class="card price-card reveal d1" id="tarif" aria-label="Ringkasan tarif contoh dan pembayaran">
-            <span class="eyebrow">Tarif contoh &amp; pembayaran</span>
-            <div class="stat"><span>CPM publisher contoh</span><b>Rp{{ number_format((float) $cpmSample, 0, ',', '.') }}</b></div>
-            <div class="stat"><span>Per 1.000 klik valid</span><b>Estimasi</b></div>
+        <aside class="card price-card reveal d1" id="tarif" aria-label="Ringkasan tarif member dan pembayaran">
+            <span class="eyebrow">Tarif member &amp; pembayaran</span>
+            <div class="stat"><span>CPM member</span><b>Rp{{ number_format((float) $cpmSample, 0, ',', '.') }}</b></div>
+            <div class="stat"><span>Per klik valid</span><b>Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }}</b></div>
             <div class="stat"><span>Minimum withdrawal</span><b>Rp{{ number_format((float) $minimumWithdrawal, 0, ',', '.') }}</b></div>
             <div class="stat"><span>Metode payout</span><b>Bank / e-wallet manual</b></div>
             <div class="stat"><span>Status earning awal</span><b>Pending</b></div>
-            <div class="notice"><strong>Catatan jujur:</strong> CPM di atas adalah nilai contoh untuk pengujian dan perencanaan, bukan tarif final atau jaminan penghasilan. Earning menjadi saldo tersedia setelah dikonfirmasi dari pendapatan iklan yang benar-benar diterima. Baca <a href="{{ route('legal', 'payment') }}" style="font-weight:800;text-decoration:underline">kebijakan pembayaran</a> untuk detailnya.</div>
+            <div class="notice"><strong>Catatan jujur:</strong> member menerima Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik yang lolos rekonsiliasi pendapatan provider. Klik kandidat di bawah ambang pendapatan tidak menghasilkan earning, dan earning menjadi saldo tersedia setelah dikonfirmasi dari pendapatan iklan yang benar-benar diterima. Baca <a href="{{ route('legal', 'payment') }}" style="font-weight:800;text-decoration:underline">kebijakan pembayaran</a> untuk detailnya.</div>
         </aside>
     </div>
 </section>
@@ -453,8 +453,8 @@
     </div>
     <div class="faq">
         <details class="reveal">
-            <summary>Apakah CPM Rp{{ number_format((float) $cpmSample, 0, ',', '.') }} adalah tarif final?<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-            <div class="answer"><p>Belum. Angka tersebut adalah CPM contoh untuk pengujian dan perencanaan. Tarif final hanya berlaku setelah jaringan iklan atau pengiklan langsung benar-benar terhubung, membayar trafik, dan tarifnya diumumkan resmi. Karena itu klik awal berstatus kandidat menunggu rekonsiliasi.</p></div>
+            <summary>Apakah CPM Rp{{ number_format((float) $cpmSample, 0, ',', '.') }} dibayar untuk semua klik?<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+            <div class="answer"><p>Tidak semua klik. CPM tersebut setara Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik valid hasil rekonsiliasi. Klik awal berstatus kandidat; earning hanya masuk pending bila rata-rata pendapatan provider periode itu memenuhi ambang, dan kredit tetap dibatasi bagian publisher dari pendapatan nyata.</p></div>
         </details>
         <details class="reveal">
             <summary>Apa bedanya klik kandidat dan klik valid?<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
