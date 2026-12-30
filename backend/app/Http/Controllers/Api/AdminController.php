@@ -13,6 +13,7 @@ use App\Models\ShortlinkEvent;
 use App\Models\User;
 use App\Models\Withdrawal;
 use App\Services\EarningService;
+use App\Services\EmailVerificationOtpService;
 use App\Services\Presenter;
 use App\Services\SettingsService;
 use App\Services\WalletService;
@@ -163,13 +164,14 @@ class AdminController extends Controller
         ]);
     }
 
-    public function verifyUserEmail(Request $request, string $publicId): JsonResponse
+    public function verifyUserEmail(Request $request, string $publicId, EmailVerificationOtpService $emailOtp): JsonResponse
     {
         $user = User::query()->with('wallet')->withCount('shortlinks')
             ->where('public_id', $publicId)->firstOrFail();
         $old = ['email_verified_at' => $user->email_verified_at?->toIso8601String()];
         if (! $user->hasVerifiedEmail()) {
             $user->forceFill(['email_verified_at' => now()])->save();
+            $emailOtp->invalidateAll($user);
         }
         $this->audit($request, 'user.email_verified_by_admin', $user, $old, [
             'email_verified_at' => $user->fresh()->email_verified_at?->toIso8601String(),

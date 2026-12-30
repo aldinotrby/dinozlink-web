@@ -44,11 +44,21 @@ export function friendlyFieldErrors(
 export class ApiError extends Error {
   status: number
   errors: Record<string, string[]>
+  code?: string
+  data?: unknown
 
-  constructor(message: string, status: number, errors: Record<string, string[]> = {}) {
+  constructor(
+    message: string,
+    status: number,
+    errors: Record<string, string[]> = {},
+    code?: string,
+    data?: unknown,
+  ) {
     super(message)
     this.status = status
     this.errors = errors
+    this.code = code
+    this.data = data
   }
 }
 
@@ -125,7 +135,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<A
       payload?.code === 'database_unavailable'
         ? DATABASE_UNAVAILABLE_MESSAGE
         : friendlyErrorMessage(firstError || payload?.message, response.status)
-    throw new ApiError(message, response.status, errors)
+    throw new ApiError(message, response.status, errors, payload?.code, payload?.data)
   }
 
   if (!payload) {
