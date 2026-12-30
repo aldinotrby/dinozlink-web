@@ -4,6 +4,25 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.1.3] - 2026-12-30
+
+Pesan validasi Bahasa Indonesia yang jelas, tidak ada lagi kunci mentah
+seperti `validation.min.string`.
+
+### Diperbaiki
+
+- **File bahasa Indonesia lengkap** (`backend/lang/id/`): semua pesan
+  validasi, auth, kata sandi, dan pagination kini Bahasa Indonesia,
+  termasuk nama field yang ramah (mis. "URL tujuan", "Alias").
+  Alias 2 karakter sekarang membalas "Alias minimal 3 karakter."
+- **Formulir buat/edit shortlink**: petunjuk di bawah alias
+  "3–64 karakter, huruf/angka/-/_ , diawali huruf atau angka",
+  validasi frontend sebelum kirim, dan pesan error tampil di dekat
+  field-nya (URL tujuan, alias, judul, status, kedaluwarsa, catatan),
+  bukan hanya banner umum.
+- Frontend menyaring pesan error berbentuk kunci validasi mentah
+  menjadi pesan ramah sebagai pengaman.
+
 ## [1.1.2] - 2026-12-30
 
 Link tujuan tidak lagi ditampilkan ke pengunjung.
