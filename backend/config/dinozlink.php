@@ -67,5 +67,9 @@ return [
         'scroll_required' => '1',
         'landing_ads_enabled' => '1',
         'final_ads_enabled' => '1',
+        // Teks halaman Bantuan member, diubah admin dari Panel Admin → Bantuan.
+        'help_title' => 'Butuh bantuan?',
+        'help_intro' => 'Hubungi admin DinozLink melalui kanal di bawah ini. Sertakan email akun dan penjelasan masalah Anda agar cepat dibantu.',
+        'help_service_hours' => '',
     ],
 ];

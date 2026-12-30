@@ -4,6 +4,37 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.1.0] - 2026-12-30
+
+Fitur Bantuan untuk member, dikelola penuh dari panel admin.
+
+### Ditambahkan
+
+- **Fitur Bantuan** di dashboard member: menu **Bantuan** di dalam
+  Lainnya (mobile) dan sidebar (desktop), tepat di bawah Persyaratan &
+  Aturan. Halaman Bantuan menampilkan kartu kanal aktif dengan tombol
+  yang membuka WhatsApp, email, Telegram, atau tautan di tab baru.
+- **Tab Bantuan di Panel Admin**: admin menambah kolom/baris kanal
+  sebanyak yang dibutuhkan — WhatsApp admin (nomor dinormalisasi
+  08... menjadi 62..., dibuka lewat wa.me dengan pesan awal opsional),
+  grup WhatsApp, channel WhatsApp, email, Telegram, dan tautan khusus.
+  Setiap kanal punya label, deskripsi, teks tombol, urutan tampil, dan
+  saklar aktif/nonaktif; urutan bisa dinaik-turunkan.
+- Judul, teks pembuka, dan catatan jam layanan halaman Bantuan juga
+  diubah dari panel admin. Semua perubahan kanal dan teks ter-audit.
+- Validasi aman per jenis kanal: link grup/channel harus host WhatsApp
+  resmi via https, email harus valid, username Telegram diperiksa, dan
+  tautan khusus hanya http/https publik. Skema berbahaya seperti
+  `javascript:` dan `data:` ditolak. Kanal tidak di-seed dengan
+  nomor/link contoh; admin mengisi kanal resmi sendiri dan selama
+  kosong member melihat pemberitahuan kanal belum tersedia.
+
+### Catatan upgrade
+
+Ada migration baru `help_channels`. Jalankan `git pull origin main`,
+lalu `cd backend` dan `php artisan migrate` (bukan `migrate:fresh`),
+restart backend/frontend, lalu isi kanal di Panel Admin → Bantuan.
+
 ## [1.0.1] - 2026-12-30
 
 Perbaikan kecil dari laporan pemakaian v1.0.0.

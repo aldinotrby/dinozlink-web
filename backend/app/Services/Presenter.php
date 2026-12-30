@@ -8,6 +8,7 @@ use App\Models\AdSlot;
 use App\Models\Article;
 use App\Models\AuditLog;
 use App\Models\EarningRecord;
+use App\Models\HelpChannel;
 use App\Models\ProviderApiCredential;
 use App\Models\RevenueReconciliation;
 use App\Models\Shortlink;
@@ -63,6 +64,31 @@ class Presenter
             'created_at' => $slot->created_at?->toIso8601String(),
             'updated_at' => $slot->updated_at?->toIso8601String(),
         ];
+    }
+
+    public static function helpChannel(HelpChannel $channel, bool $admin = false): array
+    {
+        $data = [
+            'id' => $channel->public_id,
+            'type' => $channel->type,
+            'label' => $channel->label,
+            'description' => $channel->description,
+            'button_text' => $channel->button_text,
+            'display_value' => $channel->displayValue(),
+            'action_url' => $channel->actionUrl(),
+            'sort_order' => (int) $channel->sort_order,
+            'is_active' => (bool) $channel->is_active,
+        ];
+        if ($admin) {
+            // Field mentah hanya untuk formulir panel admin.
+            $data['value'] = $channel->value;
+            $data['url'] = $channel->url;
+            $data['prefilled_message'] = $channel->prefilled_message;
+            $data['created_at'] = $channel->created_at?->toIso8601String();
+            $data['updated_at'] = $channel->updated_at?->toIso8601String();
+        }
+
+        return $data;
     }
 
     public static function article(Article $article): array
