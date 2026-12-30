@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { AlertTriangle, LoaderCircle } from 'lucide-react'
+import { friendlyErrorMessage } from './api'
 
 export const inputClass =
   'w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500'
@@ -99,7 +100,7 @@ export function ErrorBox({ message }: { message: string }) {
   return (
     <div className="mb-5 flex gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold leading-6 text-red-800 dark:border-red-400/20 dark:bg-red-400/10 dark:text-red-100">
       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
-      <span>{message}</span>
+      <span>{friendlyErrorMessage(message)}</span>
     </div>
   )
 }
