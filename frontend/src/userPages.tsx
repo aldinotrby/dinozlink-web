@@ -22,7 +22,7 @@ import {
   WalletCards,
   X,
 } from 'lucide-react'
-import { api, jsonBody } from './api'
+import { ApiError, api, jsonBody } from './api'
 import { AccountSecurityCard } from './security'
 import type { DashboardData, Shortlink, User, WalletData, Withdrawal } from './types'
 import {
@@ -210,6 +210,83 @@ const emptyLinkForm: LinkFormState = {
   expires_at: '',
 }
 
+type LinkFieldErrors = Partial<Record<keyof LinkFormState, string>>
+
+const ALIAS_HINT = '3–64 karakter, huruf/angka/-/_ , diawali huruf atau angka. Kosongkan untuk kode acak.'
+
+/** Validasi formulir shortlink di frontend sebelum dikirim ke server. */
+function validateLinkForm(form: LinkFormState): LinkFieldErrors {
+  const errors: LinkFieldErrors = {}
+  const destination = form.destination_url.trim()
+  if (!destination) {
+    errors.destination_url = 'URL tujuan wajib diisi.'
+  } else if (destination.length > 2048) {
+    errors.destination_url = 'URL tujuan maksimal 2048 karakter.'
+  } else {
+    try {
+      const parsed = new URL(destination)
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        errors.destination_url = 'URL tujuan hanya boleh diawali http:// atau https://.'
+      }
+    } catch {
+      errors.destination_url = 'URL tujuan harus berupa URL yang valid, contoh https://example.com/artikel.'
+    }
+  }
+  const alias = form.alias.trim()
+  if (alias) {
+    if (alias.length < 3) {
+      errors.alias = 'Alias minimal 3 karakter.'
+    } else if (alias.length > 64) {
+      errors.alias = 'Alias maksimal 64 karakter.'
+    } else if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(alias)) {
+      errors.alias = 'Alias hanya boleh berisi huruf, angka, tanda hubung (-), dan garis bawah (_), serta diawali huruf atau angka.'
+    }
+  }
+  if (form.title.trim().length > 160) {
+    errors.title = 'Judul maksimal 160 karakter.'
+  }
+  if (form.notes.trim().length > 2000) {
+    errors.notes = 'Catatan internal maksimal 2000 karakter.'
+  }
+  if (form.status !== 'active' && form.status !== 'disabled') {
+    errors.status = 'Pilihan status tidak valid.'
+  }
+  if (form.expires_at) {
+    const expires = new Date(form.expires_at)
+    if (Number.isNaN(expires.getTime())) {
+      errors.expires_at = 'Tanggal kedaluwarsa tidak valid.'
+    } else if (expires.getTime() <= Date.now()) {
+      errors.expires_at = 'Tanggal kedaluwarsa harus setelah waktu sekarang.'
+    }
+  }
+  return errors
+}
+
+/** Ambil error per field dari respons API (422) untuk ditampilkan di dekat field. */
+function linkFieldErrorsFrom(err: unknown): LinkFieldErrors {
+  if (!(err instanceof ApiError)) return {}
+  const fields: (keyof LinkFormState)[] = ['destination_url', 'alias', 'title', 'notes', 'status', 'expires_at']
+  const result: LinkFieldErrors = {}
+  for (const field of fields) {
+    const message = err.errors[field]?.[0]
+    if (message) result[field] = message
+  }
+  return result
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null
+  return (
+    <p role="alert" className="mt-1.5 text-sm font-semibold text-red-600 dark:text-red-300">
+      {message}
+    </p>
+  )
+}
+
+function FieldHint({ children }: { children: string }) {
+  return <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">{children}</p>
+}
+
 
 /**
  * Formulir buat shortlink baru, dipakai tombol tengah navigasi bawah
@@ -218,10 +295,17 @@ const emptyLinkForm: LinkFormState = {
 export function CreateLinkForm({ onCreated, onCancel }: { onCreated: () => void; onCancel: () => void }) {
   const [form, setForm] = useState<LinkFormState>(emptyLinkForm)
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<LinkFieldErrors>({})
   const [saving, setSaving] = useState(false)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    const errors = validateLinkForm(form)
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) {
+      setError('')
+      return
+    }
     setSaving(true)
     setError('')
     try {
@@ -238,43 +322,52 @@ export function CreateLinkForm({ onCreated, onCancel }: { onCreated: () => void;
       })
       onCreated()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Shortlink gagal dibuat.')
+      const errors = linkFieldErrorsFrom(err)
+      setFieldErrors(errors)
+      setError(Object.keys(errors).length > 0 ? '' : err instanceof Error ? err.message : 'Shortlink gagal dibuat.')
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <form className="grid gap-4" onSubmit={submit}>
+    <form className="grid gap-4" onSubmit={submit} noValidate>
       {error && <ErrorBox message={error} />}
       <div>
         <label className={labelClass} htmlFor="create-destination">URL tujuan</label>
-        <input id="create-destination" className={inputClass} required type="url" autoFocus value={form.destination_url} onChange={(e) => setForm({ ...form, destination_url: e.target.value })} placeholder="https://example.com/artikel" />
+        <input id="create-destination" className={inputClass} required type="url" autoFocus value={form.destination_url} onChange={(e) => setForm({ ...form, destination_url: e.target.value })} placeholder="https://example.com/artikel" aria-invalid={Boolean(fieldErrors.destination_url)} />
+        <FieldError message={fieldErrors.destination_url} />
       </div>
       <div>
         <label className={labelClass} htmlFor="create-alias">Alias khusus (opsional)</label>
-        <input id="create-alias" className={inputClass} value={form.alias} onChange={(e) => setForm({ ...form, alias: e.target.value })} placeholder="promo-januari" pattern="[A-Za-z0-9][A-Za-z0-9_-]*" />
+        <input id="create-alias" className={inputClass} value={form.alias} onChange={(e) => setForm({ ...form, alias: e.target.value })} placeholder="promo-januari" aria-invalid={Boolean(fieldErrors.alias)} />
+        <FieldHint>{ALIAS_HINT}</FieldHint>
+        <FieldError message={fieldErrors.alias} />
       </div>
       <div>
         <label className={labelClass} htmlFor="create-title">Judul</label>
-        <input id="create-title" className={inputClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Judul internal" />
+        <input id="create-title" className={inputClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Judul internal" aria-invalid={Boolean(fieldErrors.title)} />
+        <FieldError message={fieldErrors.title} />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className={labelClass} htmlFor="create-status">Status</label>
-          <select id="create-status" className={inputClass} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as LinkFormState['status'] })}>
+          <select id="create-status" className={inputClass} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as LinkFormState['status'] })} aria-invalid={Boolean(fieldErrors.status)}>
             <option value="active">Aktif</option>
             <option value="disabled">Nonaktif</option>
           </select>
+          <FieldError message={fieldErrors.status} />
         </div>
         <div>
           <label className={labelClass} htmlFor="create-expires">Kedaluwarsa</label>
-          <input id="create-expires" className={inputClass} type="datetime-local" value={form.expires_at} onChange={(e) => setForm({ ...form, expires_at: e.target.value })} />
+          <input id="create-expires" className={inputClass} type="datetime-local" value={form.expires_at} onChange={(e) => setForm({ ...form, expires_at: e.target.value })} aria-invalid={Boolean(fieldErrors.expires_at)} />
+          <FieldError message={fieldErrors.expires_at} />
         </div>
       </div>
       <div>
         <label className={labelClass} htmlFor="create-notes">Catatan internal</label>
-        <textarea id="create-notes" className={inputClass} rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Catatan hanya terlihat oleh Anda" />
+        <textarea id="create-notes" className={inputClass} rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Catatan hanya terlihat oleh Anda" aria-invalid={Boolean(fieldErrors.notes)} />
+        <FieldError message={fieldErrors.notes} />
       </div>
       <div className="flex gap-3">
         <button className={`${primaryButtonClass} flex-1`} disabled={saving}>{saving ? 'Membuat...' : 'Buat shortlink'}</button>
@@ -293,6 +386,7 @@ export function LinksPage() {
   const [copied, setCopied] = useState('')
   const [message, setMessage] = useState('')
   const [formError, setFormError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<LinkFieldErrors>({})
   const [saving, setSaving] = useState(false)
 
   const { data, error, loading, reload } = useAsync(async () => {
@@ -308,6 +402,7 @@ export function LinksPage() {
     setEditing(null)
     setForm(emptyLinkForm)
     setFormError('')
+    setFieldErrors({})
     setShowForm(true)
   }
 
@@ -322,11 +417,18 @@ export function LinksPage() {
       expires_at: link.expires_at ? link.expires_at.slice(0, 16) : '',
     })
     setFormError('')
+    setFieldErrors({})
     setShowForm(true)
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    const errors = validateLinkForm(form)
+    setFieldErrors(errors)
+    if (Object.keys(errors).length > 0) {
+      setFormError('')
+      return
+    }
     setSaving(true)
     setFormError('')
     setMessage('')
@@ -349,7 +451,9 @@ export function LinksPage() {
       setShowForm(false)
       await reload()
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Shortlink gagal disimpan.')
+      const errors = linkFieldErrorsFrom(err)
+      setFieldErrors(errors)
+      setFormError(Object.keys(errors).length > 0 ? '' : err instanceof Error ? err.message : 'Shortlink gagal disimpan.')
     } finally {
       setSaving(false)
     }
@@ -401,33 +505,40 @@ export function LinksPage() {
             </div>
             <button className={secondaryButtonClass} onClick={() => setShowForm(false)} aria-label="Tutup formulir"><X className="h-4 w-4" /></button>
           </div>
-          <form className="grid gap-4 md:grid-cols-2" onSubmit={submit}>
+          <form className="grid gap-4 md:grid-cols-2" onSubmit={submit} noValidate>
             <div className="md:col-span-2">
               <label className={labelClass} htmlFor="destination">URL tujuan</label>
-              <input id="destination" className={inputClass} required type="url" value={form.destination_url} onChange={(e) => setForm({ ...form, destination_url: e.target.value })} placeholder="https://example.com/artikel" />
+              <input id="destination" className={inputClass} required type="url" value={form.destination_url} onChange={(e) => setForm({ ...form, destination_url: e.target.value })} placeholder="https://example.com/artikel" aria-invalid={Boolean(fieldErrors.destination_url)} />
+              <FieldError message={fieldErrors.destination_url} />
             </div>
             <div>
               <label className={labelClass} htmlFor="alias">Alias khusus (opsional)</label>
-              <input id="alias" className={inputClass} value={form.alias} onChange={(e) => setForm({ ...form, alias: e.target.value })} placeholder="promo-januari" pattern="[A-Za-z0-9][A-Za-z0-9_-]*" />
+              <input id="alias" className={inputClass} value={form.alias} onChange={(e) => setForm({ ...form, alias: e.target.value })} placeholder="promo-januari" aria-invalid={Boolean(fieldErrors.alias)} />
+              <FieldHint>{ALIAS_HINT}</FieldHint>
+              <FieldError message={fieldErrors.alias} />
             </div>
             <div>
               <label className={labelClass} htmlFor="title">Judul</label>
-              <input id="title" className={inputClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Judul internal" />
+              <input id="title" className={inputClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Judul internal" aria-invalid={Boolean(fieldErrors.title)} />
+              <FieldError message={fieldErrors.title} />
             </div>
             <div>
               <label className={labelClass} htmlFor="status">Status</label>
-              <select id="status" className={inputClass} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as LinkFormState['status'] })}>
+              <select id="status" className={inputClass} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as LinkFormState['status'] })} aria-invalid={Boolean(fieldErrors.status)}>
                 <option value="active">Aktif</option>
                 <option value="disabled">Nonaktif</option>
               </select>
+              <FieldError message={fieldErrors.status} />
             </div>
             <div>
               <label className={labelClass} htmlFor="expires">Kedaluwarsa (opsional)</label>
-              <input id="expires" className={inputClass} type="datetime-local" value={form.expires_at} onChange={(e) => setForm({ ...form, expires_at: e.target.value })} />
+              <input id="expires" className={inputClass} type="datetime-local" value={form.expires_at} onChange={(e) => setForm({ ...form, expires_at: e.target.value })} aria-invalid={Boolean(fieldErrors.expires_at)} />
+              <FieldError message={fieldErrors.expires_at} />
             </div>
             <div className="md:col-span-2">
               <label className={labelClass} htmlFor="notes">Catatan internal</label>
-              <textarea id="notes" className={inputClass} rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Catatan hanya terlihat oleh Anda" />
+              <textarea id="notes" className={inputClass} rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Catatan hanya terlihat oleh Anda" aria-invalid={Boolean(fieldErrors.notes)} />
+              <FieldError message={fieldErrors.notes} />
             </div>
             <div className="flex gap-3 md:col-span-2">
               <button className={primaryButtonClass} disabled={saving}>{saving ? 'Menyimpan...' : editing ? 'Simpan perubahan' : 'Buat shortlink'}</button>
