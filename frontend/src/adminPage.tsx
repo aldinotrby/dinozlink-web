@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { FormEvent, ReactNode } from 'react'
 import {
   BadgeDollarSign,
@@ -12,8 +13,10 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Link2,
+  LogOut,
   MailCheck,
   Megaphone,
+  MoreHorizontal,
   MousePointerClick,
   Newspaper,
   Pencil,
@@ -186,7 +189,9 @@ function placementLabel(placement: string): string {
 
 const MAX_ACTIVE_PER_PLACEMENT = 3
 
-export function AdminPage() {
+export function AdminPage({ onLogout }: { onLogout: () => Promise<void> }) {
+  const navigate = useNavigate()
+  const [showMoreMenu, setShowMoreMenu] = useState(false)
   const [tab, setTab] = useState<AdminTab>('overview')
   const [overview, setOverview] = useState<AdminOverview | null>(null)
   const [loading, setLoading] = useState(true)
@@ -258,7 +263,7 @@ export function AdminPage() {
       {message && <SuccessBox message={message} />}
       {error && <ErrorBox message={error} />}
 
-      <div className="scrollbar-thin mb-5 flex gap-2 overflow-x-auto pb-1">
+      <div className="scrollbar-thin mb-5 hidden gap-2 overflow-x-auto pb-1 lg:flex">
         {tabs.map((item) => {
           const Icon = item.icon
           return (
@@ -291,6 +296,93 @@ export function AdminPage() {
       {tab === 'help' && <HelpAdminSection notify={notify} />}
       {tab === 'audit' && <AuditSection {...sectionProps} />}
       {tab === 'settings' && <SettingsSection initial={overview.settings} {...sectionProps} />}
+
+      {/* Navigasi bawah melayang admin di mobile: 5 kolom seperti member,
+          tengah tombol logo DinozLink untuk Withdrawal (WD). */}
+      <nav
+        aria-label="Navigasi admin"
+        className="fixed inset-x-3 z-40 grid grid-cols-5 items-end rounded-[28px] border border-slate-200/90 bg-white/95 px-1 pb-2 pt-2 shadow-2xl shadow-slate-900/15 backdrop-blur-xl dark:border-white/10 dark:bg-[#07202f]/95 lg:hidden"
+        style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+      >
+        {[
+          { id: 'overview' as AdminTab, label: 'Ringkasan', icon: LayoutDashboard },
+          { id: 'members' as AdminTab, label: 'Member', icon: Users },
+        ].map((item) => {
+          const Icon = item.icon
+          return (
+            <button key={item.id} type="button" onClick={() => setTab(item.id)}
+              className={`flex min-w-0 flex-col items-center gap-1 rounded-2xl px-0.5 py-1.5 font-extrabold ${item.id === 'overview' ? 'text-[9px] tracking-tight' : 'text-[11px]'} ${tab === item.id ? 'text-cyan-700 dark:text-cyan-300' : 'text-slate-500 dark:text-slate-400'}`}>
+              <Icon className="h-5 w-5" />{item.label}
+            </button>
+          )
+        })}
+        <div className="flex flex-col items-center">
+          <button type="button" onClick={() => setTab('withdrawals')} aria-label="Withdrawal admin"
+            className="relative -mt-9 grid h-16 w-16 place-items-center rounded-full border-4 border-white bg-cyan-600 shadow-xl shadow-cyan-600/40 transition active:scale-95 dark:border-[#07202f]">
+            <img src="/logo-dinozlink.svg" alt="" className="h-11 w-11 rounded-full bg-white object-contain p-0.5" />
+            {overview.summary.pending_withdrawals > 0 && (
+              <span className="absolute -right-1 -top-1 grid min-h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1 text-[11px] font-black text-white">
+                {overview.summary.pending_withdrawals > 99 ? '99+' : overview.summary.pending_withdrawals}
+              </span>
+            )}
+          </button>
+          <span className={`mt-1 text-[11px] font-extrabold ${tab === 'withdrawals' ? 'text-cyan-700 dark:text-cyan-300' : 'text-slate-500 dark:text-slate-400'}`}>WD</span>
+        </div>
+        <button type="button" onClick={() => setTab('ads')}
+          className={`flex flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px] font-extrabold ${tab === 'ads' ? 'text-cyan-700 dark:text-cyan-300' : 'text-slate-500 dark:text-slate-400'}`}>
+          <Megaphone className="h-5 w-5" />Iklan
+        </button>
+        <button type="button" onClick={() => setShowMoreMenu(true)}
+          className={`relative flex flex-col items-center gap-1 rounded-2xl py-1.5 text-[11px] font-extrabold ${['links','articles','earnings','reconciliation','reports','help','audit','settings'].includes(tab) ? 'text-cyan-700 dark:text-cyan-300' : 'text-slate-500 dark:text-slate-400'}`}>
+          <MoreHorizontal className="h-5 w-5" />Lainnya
+          {overview.summary.open_abuse_reports > 0 && (
+            <span className="absolute right-2 top-0 grid min-h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-black text-white">
+              {overview.summary.open_abuse_reports > 99 ? '99+' : overview.summary.open_abuse_reports}
+            </span>
+          )}
+        </button>
+      </nav>
+
+      {showMoreMenu && (
+        <div className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm lg:hidden" role="dialog" aria-modal="true" aria-label="Menu admin lainnya">
+          <button type="button" aria-label="Tutup menu" className="absolute inset-0 h-full w-full cursor-default" onClick={() => setShowMoreMenu(false)} />
+          <div className="absolute inset-x-3 max-h-[82vh] overflow-y-auto rounded-[28px] border border-slate-200 bg-white p-3 shadow-2xl dark:border-white/10 dark:bg-[#07202f]"
+            style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+            <div className="mb-1 flex items-center justify-between px-2 py-1">
+              <p className="text-sm font-black text-slate-950 dark:text-white">Menu admin lainnya</p>
+              <button type="button" onClick={() => setShowMoreMenu(false)} aria-label="Tutup" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            {tabs.filter((item) => ['links','articles','earnings','reconciliation','reports','help','audit','settings'].includes(item.id)).map((item) => {
+              const Icon = item.icon
+              return (
+                <button key={item.id} type="button"
+                  onClick={() => { setTab(item.id); setShowMoreMenu(false) }}
+                  className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition ${tab === item.id ? 'bg-cyan-50 dark:bg-cyan-400/10' : 'hover:bg-slate-100 dark:hover:bg-white/5'}`}>
+                  <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-cyan-50 text-cyan-700 dark:bg-cyan-400/10 dark:text-cyan-300">
+                    <Icon className="h-5 w-5" />
+                    {item.id === 'reports' && overview.summary.open_abuse_reports > 0 && (
+                      <span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-black text-white">{overview.summary.open_abuse_reports}</span>
+                    )}
+                  </span>
+                  <span className="text-sm font-extrabold text-slate-950 dark:text-white">{item.label}</span>
+                </button>
+              )
+            })}
+            <button type="button" onClick={() => { setShowMoreMenu(false); navigate('/settings') }}
+              className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition hover:bg-slate-100 dark:hover:bg-white/5">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-cyan-50 text-cyan-700 dark:bg-cyan-400/10 dark:text-cyan-300"><ShieldAlert className="h-5 w-5" /></span>
+              <span className="text-sm font-extrabold text-slate-950 dark:text-white">Keamanan akun</span>
+            </button>
+            <button type="button" onClick={() => { setShowMoreMenu(false); void onLogout() }}
+              className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition hover:bg-red-50 dark:hover:bg-red-400/10">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-red-50 text-red-600 dark:bg-red-400/10 dark:text-red-300"><LogOut className="h-5 w-5" /></span>
+              <span className="text-sm font-extrabold text-red-600 dark:text-red-300">Keluar</span>
+            </button>
+          </div>
+        </div>
+      )}
     </>
   )
 }

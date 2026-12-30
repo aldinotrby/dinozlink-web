@@ -521,35 +521,8 @@ function AppLayout({
               </button>
             </div>
           </div>
-          {isAdmin && (
-          <nav className="scrollbar-thin flex gap-2 overflow-x-auto px-4 pb-3 lg:hidden">
-            {nav.map((item) => {
-              const Icon = item.icon
-              const active = location.pathname === item.to
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-extrabold ${
-                    active
-                      ? 'bg-cyan-600 text-white'
-                      : 'border border-slate-300 bg-white text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" /> {item.label}
-                </NavLink>
-              )
-            })}
-            <button
-              onClick={() => void onLogout()}
-              className="flex shrink-0 items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
-            >
-              <LogOut className="h-4 w-4" /> Keluar
-            </button>
-          </nav>
-          )}
         </header>
-        <main className={`mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8 lg:py-9 ${isAdmin ? '' : 'pb-32 lg:pb-9'}`}>
+        <main className={`mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8 lg:py-9 pb-32 lg:pb-9`}>
           {notice && (
             <div className="mb-6 flex items-start justify-between gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
               <span>{notice}</span>
@@ -770,7 +743,7 @@ export default function App() {
                     <Route path="withdrawals" element={<Navigate to="/admin" replace state={{ notice: ADMIN_ONLY_NOTICE }} />} />
                     <Route path="rules" element={<Navigate to="/admin" replace state={{ notice: ADMIN_ONLY_NOTICE }} />} />
                     <Route path="help" element={<Navigate to="/admin" replace state={{ notice: ADMIN_ONLY_NOTICE }} />} />
-                    <Route path="admin" element={<AdminPage />} />
+                    <Route path="admin" element={<AdminPage onLogout={logout} />} />
                   </>
                 ) : (
                   <>
