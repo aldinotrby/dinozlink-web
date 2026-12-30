@@ -6,15 +6,39 @@ export const DATABASE_UNAVAILABLE_MESSAGE =
 const RAW_ERROR_PATTERN =
   /SQLSTATE|PDOException|QueryException|Connection:\s*mysql|\bselect\b.+\bfrom\b|\binsert\b.+\binto\b|\bupdate\b.+\bset\b|\bdelete\b.+\bfrom\b/i
 
+// Kunci terjemahan mentah Laravel, mis. "validation.min.string", yang
+// muncul bila file bahasa tidak lengkap. Tidak boleh tampil ke user.
+const RAW_TRANSLATION_KEY_PATTERN = /^(validation|auth|passwords|pagination)\.[\w.]+$/
+
 /**
  * Defense in depth: pesan error mentah dari server (SQLSTATE/SQL/koneksi
- * database) tidak pernah ditampilkan ke user, diganti pesan ramah.
+ * database/kunci validasi mentah) tidak pernah ditampilkan ke user,
+ * diganti pesan ramah.
  */
 export function friendlyErrorMessage(message: string | undefined | null, status?: number): string {
   if (!message || RAW_ERROR_PATTERN.test(message)) {
     return status === 503 ? DATABASE_UNAVAILABLE_MESSAGE : 'Permintaan gagal diproses. Coba lagi beberapa saat.'
   }
+  if (RAW_TRANSLATION_KEY_PATTERN.test(message.trim())) {
+    return status === 422
+      ? 'Ada isian yang belum sesuai. Periksa kembali formulir Anda.'
+      : 'Permintaan gagal diproses. Coba lagi beberapa saat.'
+  }
   return message
+}
+
+/** Saring pesan error per field agar tidak ada kunci mentah yang tampil. */
+export function friendlyFieldErrors(
+  errors: Record<string, string[]> | undefined,
+  status?: number,
+): Record<string, string[]> {
+  if (!errors) return {}
+  return Object.fromEntries(
+    Object.entries(errors).map(([field, messages]) => [
+      field,
+      messages.map((message) => friendlyErrorMessage(message, status)),
+    ]),
+  )
 }
 
 export class ApiError extends Error {
@@ -95,12 +119,13 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<A
     | null
 
   if (!response.ok) {
-    const firstError = payload?.errors ? Object.values(payload.errors).flat()[0] : undefined
+    const errors = friendlyFieldErrors(payload?.errors, response.status)
+    const firstError = Object.values(errors).flat()[0]
     const message =
       payload?.code === 'database_unavailable'
         ? DATABASE_UNAVAILABLE_MESSAGE
         : friendlyErrorMessage(firstError || payload?.message, response.status)
-    throw new ApiError(message, response.status, payload?.errors ?? {})
+    throw new ApiError(message, response.status, errors)
   }
 
   if (!payload) {
