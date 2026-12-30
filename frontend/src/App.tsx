@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
+  ArrowLeft,
   BarChart3,
   LayoutDashboard,
   Link2,
@@ -16,7 +17,7 @@ import {
   Landmark,
   X,
 } from 'lucide-react'
-import { api, jsonBody } from './api'
+import { api, backendUrl, jsonBody } from './api'
 import type { User } from './types'
 import { AdminPage } from './adminPage'
 import { GoogleLoginButton, TurnstileWidget, useSecurityConfig } from './security'
@@ -65,12 +66,20 @@ function useTheme() {
 function AuthShell({ children, dark, toggleTheme }: { children: ReactNode; dark: boolean; toggleTheme: () => void }) {
   return (
     <div className="min-h-screen app-bg px-4 py-6 text-slate-950 dark:text-white">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between">
-        <Logo />
-        <button className={secondaryButtonClass} onClick={toggleTheme} aria-label="Ganti tema">
-          {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          {dark ? 'Terang' : 'Gelap'}
-        </button>
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
+        <a href={backendUrl('/')} aria-label="Kembali ke beranda DinozLink">
+          <Logo />
+        </a>
+        <div className="flex items-center gap-2">
+          <a className={`${secondaryButtonClass} whitespace-nowrap`} href={backendUrl('/')}>
+            <ArrowLeft className="h-4 w-4" />
+            <span><span className="hidden sm:inline">Kembali ke </span>Beranda</span>
+          </a>
+          <button className={secondaryButtonClass} onClick={toggleTheme} aria-label="Ganti tema">
+            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            {dark ? 'Terang' : 'Gelap'}
+          </button>
+        </div>
       </div>
       <main className="mx-auto grid w-full max-w-6xl items-center gap-8 py-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:py-14">
         <section className="text-center lg:text-left">

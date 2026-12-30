@@ -1,10 +1,10 @@
 # DinozLink
 
-![Versi](https://img.shields.io/badge/versi-1.0.0-0e8fa8)
+![Versi](https://img.shields.io/badge/versi-1.0.1-0e8fa8)
 
 DinozLink adalah platform shortlink termonetisasi untuk publisher Indonesia, terinspirasi model SafelinkU/ArahLink tetapi dibangun dengan statistik transparan, ledger saldo append-only, dan payout manual.
 
-> **Status:** v1.0.0 — dapat dijalankan dan diuji secara lokal. Domain produksi, hosting, jaringan iklan, dan tarif CPM final **belum aktif**. Nilai CPM bawaan adalah contoh pengujian, bukan janji penghasilan. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+> **Status:** v1.0.1 — dapat dijalankan dan diuji secara lokal. Domain produksi, hosting, jaringan iklan, dan tarif CPM final **belum aktif**. Nilai CPM bawaan adalah contoh pengujian, bukan janji penghasilan. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
 ## Arsitektur
 
@@ -234,6 +234,26 @@ Buka:
 8. Admin membuka **Overview** dan mengonfirmasi earning.
 9. Publisher mengajukan withdrawal setelah saldo tersedia mencapai minimum.
 10. Admin memproses withdrawal menjadi approved/processing/paid, atau rejected/failed untuk melihat refund ledger.
+
+## Troubleshooting lokal
+
+### Login gagal: "Server sedang tidak dapat terhubung ke database"
+
+Pesan ini berarti backend Laravel tidak bisa menjangkau MySQL, biasanya
+karena **MySQL Laragon belum berjalan**. Di log server akan terlihat
+`SQLSTATE[HY000] [2002] No connection could be made ... (Connection: mysql,
+Host: 127.0.0.1, Port: 3306, Database: dinozlink, ...)` — pesan mentah itu
+sengaja tidak ditampilkan ke pengguna, cukup di log.
+
+Langkah memperbaikinya:
+
+1. Buka Laragon, klik **Start All** (atau minimal **Start MySQL**).
+2. Pastikan indikator MySQL hijau dan port **3306** tidak dipakai aplikasi
+   lain (mis. XAMPP/Herd yang juga menjalankan MySQL).
+3. Pastikan database `dinozlink` ada dan `backend/.env` memakai
+   `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=dinozlink`.
+4. Restart backend (`php artisan serve --host=127.0.0.1 --port=8000`) dan
+   frontend (`npm run dev`), lalu coba login lagi.
 
 ## Test dan build
 

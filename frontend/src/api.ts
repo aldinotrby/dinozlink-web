@@ -1,5 +1,22 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 
+export const DATABASE_UNAVAILABLE_MESSAGE =
+  'Server sedang tidak dapat terhubung ke database. Coba lagi beberapa saat.'
+
+const RAW_ERROR_PATTERN =
+  /SQLSTATE|PDOException|QueryException|Connection:\s*mysql|\bselect\b.+\bfrom\b|\binsert\b.+\binto\b|\bupdate\b.+\bset\b|\bdelete\b.+\bfrom\b/i
+
+/**
+ * Defense in depth: pesan error mentah dari server (SQLSTATE/SQL/koneksi
+ * database) tidak pernah ditampilkan ke user, diganti pesan ramah.
+ */
+export function friendlyErrorMessage(message: string | undefined | null, status?: number): string {
+  if (!message || RAW_ERROR_PATTERN.test(message)) {
+    return status === 503 ? DATABASE_UNAVAILABLE_MESSAGE : 'Permintaan gagal diproses. Coba lagi beberapa saat.'
+  }
+  return message
+}
+
 export class ApiError extends Error {
   status: number
   errors: Record<string, string[]>
@@ -18,10 +35,24 @@ function cookieValue(name: string): string | null {
 }
 
 export async function ensureCsrfCookie(): Promise<void> {
-  await fetch(`${API_BASE}/sanctum/csrf-cookie`, {
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-  })
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE}/sanctum/csrf-cookie`, {
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    })
+  } catch {
+    throw new ApiError('Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi.', 0)
+  }
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { message?: string; code?: string } | null
+    throw new ApiError(
+      payload?.code === 'database_unavailable'
+        ? DATABASE_UNAVAILABLE_MESSAGE
+        : friendlyErrorMessage(payload?.message, response.status),
+      response.status,
+    )
+  }
 }
 
 interface ApiResponse<T> {
@@ -47,20 +78,29 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<A
     headers.set('X-XSRF-TOKEN', xsrf)
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    method,
-    credentials: 'include',
-    headers,
-  })
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      method,
+      credentials: 'include',
+      headers,
+    })
+  } catch {
+    throw new ApiError('Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi.', 0)
+  }
 
   const payload = (await response.json().catch(() => null)) as
-    | (ApiResponse<T> & { errors?: Record<string, string[]> })
+    | (ApiResponse<T> & { errors?: Record<string, string[]>; code?: string })
     | null
 
   if (!response.ok) {
     const firstError = payload?.errors ? Object.values(payload.errors).flat()[0] : undefined
-    throw new ApiError(firstError || payload?.message || 'Permintaan gagal diproses.', response.status, payload?.errors ?? {})
+    const message =
+      payload?.code === 'database_unavailable'
+        ? DATABASE_UNAVAILABLE_MESSAGE
+        : friendlyErrorMessage(firstError || payload?.message, response.status)
+    throw new ApiError(message, response.status, payload?.errors ?? {})
   }
 
   if (!payload) {

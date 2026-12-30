@@ -4,6 +4,25 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.0.1] - 2026-12-30
+
+Perbaikan kecil dari laporan pemakaian v1.0.0.
+
+### Diperbaiki
+
+- Halaman login dan register (juga lupa/reset kata sandi dan verifikasi
+  email) kini punya tombol **Kembali ke beranda** menuju landing page,
+  terlihat di desktop dan mobile.
+- Error database tidak tersedia tidak lagi membocorkan pesan SQL mentah
+  (`SQLSTATE`, query, session id) ke halaman login. Backend membalas
+  **503** dengan kode `database_unavailable` dan pesan ramah
+  "Server sedang tidak dapat terhubung ke database. Coba lagi beberapa
+  saat."; detail error hanya masuk log server. Frontend juga menyaring
+  pesan error mentah apa pun sebelum ditampilkan.
+- README menambah bagian troubleshooting: pesan error koneksi MySQL
+  `127.0.0.1:3306` berarti MySQL Laragon belum jalan — Start All di
+  Laragon, pastikan MySQL hijau/port 3306, lalu restart backend.
+
 ## [1.0.0] - 2026-12-30
 
 Rilis stabil pertama DinozLink: platform shortlink termonetisasi untuk
