@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
-use App\Notifications\VerifyEmailNotification;
+use App\Notifications\EmailOtpNotification;
 use App\Services\TotpService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -35,7 +35,7 @@ class AccountSecurityTest extends TestCase
         $this->withHeaders(['Referer' => 'http://localhost:5173/login']);
     }
 
-    public function test_registration_sends_verification_and_signed_link_verifies_email(): void
+    public function test_registration_sends_otp_and_signed_link_still_verifies_email(): void
     {
         Notification::fake();
 
@@ -50,7 +50,7 @@ class AccountSecurityTest extends TestCase
             ->assertJsonPath('data.user.email_verified', false);
 
         $user = User::query()->where('email', 'aman@example.com')->firstOrFail();
-        Notification::assertSentTo($user, VerifyEmailNotification::class);
+        Notification::assertSentTo($user, EmailOtpNotification::class);
 
         $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
             'id' => $user->id,
