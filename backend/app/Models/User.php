@@ -16,8 +16,8 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['public_id', 'name', 'email', 'password', 'role', 'status', 'suspended_reason', 'timezone', 'locale'])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
+#[Fillable(['public_id', 'name', 'email', 'city', 'google_id', 'last_login_device_hash', 'password', 'role', 'status', 'suspended_reason', 'timezone', 'locale'])]
+#[Hidden(['password', 'remember_token', 'google_id', 'last_login_device_hash', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */

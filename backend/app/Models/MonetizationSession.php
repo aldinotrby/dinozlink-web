@@ -10,6 +10,7 @@ class MonetizationSession extends Model
 {
     protected $fillable = [
         'public_id', 'shortlink_id', 'token_hash', 'nonce', 'visitor_hash',
+        'ip_hash', 'ip_prefix_hash', 'device_hash', 'fingerprint_hash',
         'status', 'invalid_reason', 'issued_at', 'min_wait_until', 'expires_at',
         'completed_at', 'current_stage', 'total_stages', 'stage_started_at',
     ];
