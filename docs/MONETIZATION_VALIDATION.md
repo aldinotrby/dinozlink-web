@@ -1,7 +1,10 @@
 # Validasi Monetisasi DinozLink — Jaringan Iklan, Sponsor, dan Ekonomi CPM Indonesia
 
-> **Status:** riset meja (*desk research*), belum ada pendaftaran, belum ada akun
-> jaringan iklan, belum ada data pengguna yang dikirim ke pihak mana pun.
+> **Status:** riset meja (*desk research*) awal. **Pembaruan v1.2.1:**
+> tarif member yang dipasang adalah CPM Rp35.000 per 1.000 klik valid
+> hasil rekonsiliasi (Rp35/klik), dengan ambang gross valid ≥ Rp60/klik,
+> tolak < Rp50/klik, dan kredit dibatasi 70% pendapatan provider.
+> Angka break-even historis di bawah tetap konteks riset, bukan tarif aktif.
 > **Tanggal akses sumber:** 26 Desember 2026.
 > **Ruang lingkup:** trafik halaman perantara (*interstitial/countdown*) shortlink
 > DinozLink, terutama pengunjung Indonesia, dan hubungannya dengan CPM yang
@@ -49,7 +52,7 @@ diperlakukan sebagai pendapatan yang sudah terbukti:
    bagi hasil berdasarkan event valid/billable, dan DinozLink melakukan
    penyaringan self-click/bot/duplikat. Persetujuan umum “situs diterima”
    belum tentu berarti model insentif ini diterima.
-6. **CPM contoh Rp10.000 per 1.000 billable event belum terbukti berkelanjutan.**
+6. **CPM contoh lama Rp10.000 belum terbukti berkelanjutan; tarif aktif v1.2.1 adalah Rp35.000 dengan gerbang rekonsiliasi.**
    Pada skenario hipotetis konservatif di dokumen ini, tarif itu hanya aman
    bila eCPM bersih jaringan, rasio impresi, dan rasio billable cukup tinggi.
    Tarif awal sebaiknya ditetapkan sebagai persentase konservatif dari

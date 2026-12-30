@@ -80,7 +80,7 @@ class DashboardController extends Controller
                     'confirmed_earnings' => Presenter::money($confirmed),
                     'lifetime_earnings' => Presenter::money($lifetime),
                     'publisher_cpm_idr' => $settings->decimal('publisher_cpm_idr'),
-                    'cpm_is_sample' => true,
+                    'cpm_is_sample' => false,
                 ],
                 'wallet' => Presenter::wallet($wallet),
                 'series' => $series,
