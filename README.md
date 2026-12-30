@@ -1,10 +1,10 @@
 # DinozLink
 
-![Versi](https://img.shields.io/badge/versi-1.1.2-0e8fa8)
+![Versi](https://img.shields.io/badge/versi-1.1.3-0e8fa8)
 
 DinozLink adalah platform shortlink termonetisasi untuk publisher Indonesia, terinspirasi model SafelinkU/ArahLink tetapi dibangun dengan statistik transparan, ledger saldo append-only, dan payout manual.
 
-> **Status:** v1.1.2 — dapat dijalankan dan diuji secara lokal. Domain produksi, hosting, jaringan iklan, dan tarif CPM final **belum aktif**. Nilai CPM bawaan adalah contoh pengujian, bukan janji penghasilan. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+> **Status:** v1.1.3 — dapat dijalankan dan diuji secara lokal. Domain produksi, hosting, jaringan iklan, dan tarif CPM final **belum aktif**. Nilai CPM bawaan adalah contoh pengujian, bukan janji penghasilan. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
 ## Arsitektur
 
