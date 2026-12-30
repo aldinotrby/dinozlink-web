@@ -24,6 +24,8 @@ class Presenter
             'id' => $user->public_id,
             'name' => $user->name,
             'email' => $user->email,
+            'city' => $user->city,
+            'auth_provider' => $user->google_id ? 'google' : 'email',
             'role' => $user->role,
             'status' => $user->status,
             'suspended_reason' => $user->suspended_reason,

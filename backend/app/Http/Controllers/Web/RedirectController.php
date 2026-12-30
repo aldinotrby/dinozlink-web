@@ -11,6 +11,7 @@ use App\Services\AdSlotService;
 use App\Services\EarningService;
 use App\Services\SettingsService;
 use App\Services\UrlSafetyValidator;
+use App\Services\VisitorIdentityService;
 use App\Support\DefaultArticles;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -39,6 +40,8 @@ use Illuminate\Validation\ValidationException;
  */
 class RedirectController extends Controller
 {
+    public function __construct(private readonly VisitorIdentityService $identity) {}
+
     public function show(
         Request $request,
         string $code,
@@ -60,8 +63,8 @@ class RedirectController extends Controller
             ], 410)->header('X-Robots-Tag', 'noindex, nofollow');
         }
 
-        $visitorHash = $this->visitorHash($request);
-        $this->recordEvent($link, null, 'raw_visit', null, $visitorHash, $request);
+        $identity = $this->identity->identity($request);
+        $this->recordEvent($link, null, 'raw_visit', null, $identity, $request);
         $link->increment('raw_visits_count');
 
         $plainToken = Str::random(64);
@@ -69,7 +72,10 @@ class RedirectController extends Controller
             'shortlink_id' => $link->id,
             'token_hash' => hash('sha256', $plainToken),
             'nonce' => Str::random(48),
-            'visitor_hash' => $visitorHash,
+            'visitor_hash' => $identity['visitor_hash'],
+            'ip_hash' => $identity['ip_hash'],
+            'ip_prefix_hash' => $identity['ip_prefix_hash'],
+            'device_hash' => $identity['device_hash'],
             'status' => 'pending',
             'current_stage' => 1,
             'total_stages' => $this->totalStages($settings),
@@ -79,7 +85,17 @@ class RedirectController extends Controller
             'expires_at' => now()->addMinutes(30),
         ]);
 
-        return $this->renderArticle($link, $session, $plainToken, $settings, $adSlots);
+        $response = $this->renderArticle($link, $session, $plainToken, $settings, $adSlots);
+        if ($cookie = $this->identity->deviceCookie($request)) {
+            // Tanam cookie perangkat: kunjungan berikutnya dari browser
+            // yang sama dikenali walau IP-nya berganti (VPN dsb.).
+            $response->headers->setCookie($cookie);
+            $session->forceFill([
+                'device_hash' => $this->identity->hash('device|'.$cookie->getValue()),
+            ])->save();
+        }
+
+        return $response;
     }
 
     /**
@@ -96,6 +112,7 @@ class RedirectController extends Controller
             'token' => ['required', 'string', 'max:200'],
             'stage' => ['nullable', 'integer', 'min:1', 'max:10'],
             'scroll_completed' => ['nullable'],
+            'device_fingerprint' => ['nullable', 'string', 'max:128'],
         ]);
 
         $link = Shortlink::query()->with('user')->where('code', $code)->first();
@@ -107,6 +124,8 @@ class RedirectController extends Controller
         if ($errorResponse !== null) {
             return $errorResponse;
         }
+
+        $this->rememberIdentity($request, $session, $data['device_fingerprint'] ?? null);
 
         $currentStage = max(1, (int) $session->current_stage);
         $totalStages = max(1, (int) $session->total_stages);
@@ -146,7 +165,7 @@ class RedirectController extends Controller
 
         $plainToken = $this->rotateToken($session, $nextStage, $waitSeconds);
         if ($plainToken === null) {
-            $this->recordInvalid($link, $session, 'token_reused', $this->visitorHash($request), $request);
+            $this->recordInvalid($link, $session, 'token_reused', $this->identity->identity($request), $request);
 
             return $this->errorPage('Sesi sudah digunakan',
                 'Token langkah ini hanya dapat dipakai satu kali. Buka kembali shortlink dari awal.', 410);
@@ -172,6 +191,7 @@ class RedirectController extends Controller
     ): RedirectResponse|View|Response {
         $data = $request->validate([
             'token' => ['required', 'string', 'max:200'],
+            'device_fingerprint' => ['nullable', 'string', 'max:128'],
         ]);
 
         $link = Shortlink::query()->with('user')->where('code', $code)->first();
@@ -179,11 +199,13 @@ class RedirectController extends Controller
             abort(404);
         }
 
-        $visitorHash = $this->visitorHash($request);
         [$session, $errorResponse] = $this->resolveSession($request, $link, $data['token']);
         if ($errorResponse !== null) {
             return $errorResponse;
         }
+
+        $this->rememberIdentity($request, $session, $data['device_fingerprint'] ?? null);
+        $identity = $this->sessionIdentity($request, $session, $data['device_fingerprint'] ?? null);
 
         $currentStage = max(1, (int) $session->current_stage);
         $totalStages = max(1, (int) $session->total_stages);
@@ -210,14 +232,14 @@ class RedirectController extends Controller
                 'updated_at' => now(),
             ]);
         if ($consumed !== 1) {
-            $this->recordInvalid($link, $session, 'token_reused', $visitorHash, $request);
+            $this->recordInvalid($link, $session, 'token_reused', $identity, $request);
             abort(410, 'Sesi sudah digunakan.');
         }
         $session->refresh();
 
         if ($link->status !== 'active' || $link->isExpired() || ! $link->user?->isActive()) {
             $session->forceFill(['invalid_reason' => 'link_inactive'])->save();
-            $this->recordInvalid($link, $session, 'link_inactive', $visitorHash, $request);
+            $this->recordInvalid($link, $session, 'link_inactive', $identity, $request);
 
             return $this->errorPage('Tautan tidak aktif',
                 'Shortlink ini dinonaktifkan atau kedaluwarsa.', 410);
@@ -227,16 +249,16 @@ class RedirectController extends Controller
             $destination = $validator->validate($link->destination_url);
         } catch (ValidationException) {
             $session->forceFill(['invalid_reason' => 'destination_unsafe'])->save();
-            $this->recordInvalid($link, $session, 'destination_unsafe', $visitorHash, $request);
+            $this->recordInvalid($link, $session, 'destination_unsafe', $identity, $request);
 
             return $this->errorPage('Tujuan diblokir',
                 'URL tujuan tidak lagi memenuhi kebijakan keamanan DinozLink.', 403);
         }
 
-        $invalidReason = $this->invalidReason($request, $link, $session, $visitorHash, $settings);
+        $invalidReason = $this->invalidReason($request, $link, $session, $identity, $settings);
         if ($invalidReason !== null) {
             $session->forceFill(['invalid_reason' => $invalidReason])->save();
-            $this->recordInvalid($link, $session, $invalidReason, $visitorHash, $request);
+            $this->recordInvalid($link, $session, $invalidReason, $identity, $request);
 
             return redirect()->away($destination, 302)
                 ->header('X-Robots-Tag', 'noindex, nofollow')
@@ -246,11 +268,30 @@ class RedirectController extends Controller
         // Lolos anti-fraud hanya menjadi kandidat rekonsiliasi: belum
         // valid/billable dan belum ada kredit wallet sampai laporan
         // pendapatan provider tanggal ini direkonsiliasi.
-        DB::transaction(function () use ($link, $session, $visitorHash, $request, $earnings): void {
-            $candidate = $this->recordEvent($link, $session, 'candidate_click', null, $visitorHash, $request);
+        // Kunci baris link dan periksa duplikat sekali lagi di dalam
+        // transaksi: dua sesi paralel dari pengunjung yang sama tidak
+        // bisa sama-sama lolos pemeriksaan sebelum salah satunya
+        // tercatat sebagai kandidat.
+        $raceReason = DB::transaction(function () use ($link, $session, $identity, $request, $earnings, $settings): ?string {
+            Shortlink::query()->whereKey($link->id)->lockForUpdate()->first();
+            $duplicate = $this->duplicateReason($link, $identity, $settings);
+            if ($duplicate !== null) {
+                $session->forceFill(['invalid_reason' => $duplicate])->save();
+                $this->recordInvalid($link, $session, $duplicate, $identity, $request);
+
+                return $duplicate;
+            }
+            $candidate = $this->recordEvent($link, $session, 'candidate_click', null, $identity, $request);
             $link->increment('candidate_clicks_count');
             $earnings->recordCandidateClick($link, $candidate);
+
+            return null;
         });
+        if ($raceReason !== null) {
+            return redirect()->away($destination, 302)
+                ->header('X-Robots-Tag', 'noindex, nofollow')
+                ->header('Referrer-Policy', 'no-referrer');
+        }
 
         return redirect()->away($destination, 302)
             ->header('X-Robots-Tag', 'noindex, nofollow')
@@ -266,21 +307,21 @@ class RedirectController extends Controller
      */
     private function resolveSession(Request $request, Shortlink $link, string $plainToken): array
     {
-        $visitorHash = $this->visitorHash($request);
+        $identity = $this->identity->identity($request);
         $session = MonetizationSession::query()
             ->where('shortlink_id', $link->id)
             ->where('token_hash', hash('sha256', $plainToken))
             ->first();
 
         if (! $session) {
-            $this->recordInvalid($link, null, 'token_invalid', $visitorHash, $request);
+            $this->recordInvalid($link, null, 'token_invalid', $identity, $request);
 
             return [null, $this->errorPage('Token tidak valid',
                 'Sesi halaman perantara tidak dikenali. Buka kembali shortlink dari awal.', 422)];
         }
 
         if ($session->status !== 'pending') {
-            $this->recordInvalid($link, $session, 'token_reused', $visitorHash, $request);
+            $this->recordInvalid($link, $session, 'token_reused', $identity, $request);
 
             return [null, $this->errorPage('Sesi sudah digunakan',
                 'Token halaman perantara hanya dapat dipakai satu kali.', 410)];
@@ -288,7 +329,7 @@ class RedirectController extends Controller
 
         if ($session->expires_at->isPast()) {
             $session->forceFill(['status' => 'expired', 'invalid_reason' => 'token_expired'])->save();
-            $this->recordInvalid($link, $session, 'token_expired', $visitorHash, $request);
+            $this->recordInvalid($link, $session, 'token_expired', $identity, $request);
 
             return [null, $this->errorPage('Sesi kedaluwarsa',
                 'Buka kembali shortlink untuk membuat sesi baru.', 410)];
@@ -525,49 +566,183 @@ class RedirectController extends Controller
         return $settings->get('scroll_required', '1') === '1';
     }
 
+    /**
+     * Simpan sinyal identitas yang baru diketahui di tengah alur
+     * (fingerprint dari JS, cookie perangkat) ke sesi, sekali saja.
+     */
+    private function rememberIdentity(Request $request, MonetizationSession $session, ?string $fingerprint): void
+    {
+        $identity = $this->identity->identity($request, $fingerprint);
+        $updates = [];
+        foreach (['device_hash', 'fingerprint_hash'] as $field) {
+            if (! $session->{$field} && $identity[$field]) {
+                $updates[$field] = $identity[$field];
+            }
+        }
+        if ($updates !== []) {
+            $session->forceFill($updates)->save();
+        }
+    }
+
+    /**
+     * Identitas final pengunjung: sinyal request saat ini digabung
+     * sinyal yang tersimpan di sesi sejak awal alur, agar menghapus
+     * cookie di tengah alur tidak menghilangkan jejak perangkatnya.
+     *
+     * @return array{visitor_hash: string, ip_hash: string, ip_prefix_hash: string, device_hash: ?string, fingerprint_hash: ?string}
+     */
+    private function sessionIdentity(Request $request, MonetizationSession $session, ?string $fingerprint): array
+    {
+        $identity = $this->identity->identity($request, $fingerprint);
+        $identity['device_hash'] ??= $session->device_hash;
+        $identity['fingerprint_hash'] ??= $session->fingerprint_hash;
+
+        return $identity;
+    }
+
+    /**
+     * @param  array{visitor_hash: string, ip_hash: string, ip_prefix_hash: string, device_hash: ?string, fingerprint_hash: ?string}  $identity
+     */
     private function invalidReason(
         Request $request,
         Shortlink $link,
         MonetizationSession $session,
-        string $visitorHash,
+        array $identity,
         SettingsService $settings,
     ): ?string {
-        if (! hash_equals($session->visitor_hash, $visitorHash)) {
+        // Sesi terikat pengunjung yang memulainya. IP boleh berganti di
+        // tengah alur (jaringan seluler) asal cookie perangkatnya sama;
+        // bila IP dan perangkat sama-sama beda, sesi dianggap dipindah
+        // ke orang/alat lain.
+        $sameDevice = $session->device_hash && $identity['device_hash']
+            && hash_equals((string) $session->device_hash, (string) $identity['device_hash']);
+        $sameIp = $session->ip_hash && hash_equals((string) $session->ip_hash, $identity['ip_hash']);
+        if (! $sameIp && ! $sameDevice
+            && ! hash_equals($session->visitor_hash, $identity['visitor_hash'])) {
             return 'visitor_mismatch';
         }
 
+        // Self-click: pemilik sedang login, atau perangkat ini adalah
+        // perangkat terakhir pemilik login (walau sudah logout).
         $user = Auth::guard('web')->user();
         if ($user && $user->id === $link->user_id) {
             return 'self_click';
         }
+        if ($identity['device_hash'] && $link->user?->last_login_device_hash
+            && hash_equals((string) $link->user->last_login_device_hash, (string) $identity['device_hash'])) {
+            return 'self_click';
+        }
 
-        $ua = strtolower((string) $request->userAgent());
-        foreach (['bot', 'crawler', 'spider', 'headless', 'curl/', 'wget/', 'python-requests'] as $needle) {
+        $ua = strtolower(trim((string) $request->userAgent()));
+        if ($ua === '') {
+            return 'bot_user_agent';
+        }
+        foreach (['bot', 'crawler', 'spider', 'headless', 'curl/', 'wget/', 'python', 'go-http', 'java/', 'libwww', 'scrapy', 'phantom', 'selenium', 'playwright', 'puppeteer'] as $needle) {
             if (str_contains($ua, $needle)) {
                 return 'bot_user_agent';
             }
         }
 
-        $windowHours = max(1, $settings->integer('duplicate_window_hours', 24));
-        $duplicate = ShortlinkEvent::query()
-            ->where('shortlink_id', $link->id)
-            ->where('visitor_hash', $visitorHash)
-            ->whereIn('status', ['candidate_click', 'valid_click', 'billable_event'])
-            ->where('created_at', '>=', now()->subHours($windowHours))
-            ->exists();
+        $duplicate = $this->duplicateReason($link, $identity, $settings);
+        if ($duplicate !== null) {
+            return $duplicate;
+        }
 
-        return $duplicate ? 'duplicate_visitor' : null;
+        return $this->velocityReason($link, $identity);
     }
 
-    private function recordInvalid(Shortlink $link, ?MonetizationSession $session, string $reason, string $visitorHash, Request $request): ShortlinkEvent
+    /**
+     * Aturan inti: 1 link hanya menghasilkan 1 klik terhitung per
+     * pengunjung dalam jendela deduplikasi (bawaan 24 jam). Pengunjung
+     * dikenali berlapis — cocok IP saja, cookie perangkat saja, atau
+     * fingerprint saja sudah cukup dianggap orang yang sama, jadi
+     * ganti browser, hapus cookie, atau pindah IP/VPN satu per satu
+     * tidak membuka klik kedua.
+     *
+     * @param  array{visitor_hash: string, ip_hash: string, ip_prefix_hash: string, device_hash: ?string, fingerprint_hash: ?string}  $identity
+     */
+    private function duplicateReason(Shortlink $link, array $identity, SettingsService $settings): ?string
     {
-        $event = $this->recordEvent($link, $session, 'invalid_click', $reason, $visitorHash, $request);
+        $windowHours = max(1, $settings->integer('duplicate_window_hours', 24));
+        $base = ShortlinkEvent::query()
+            ->where('shortlink_id', $link->id)
+            ->whereIn('status', ['candidate_click', 'valid_click', 'billable_event'])
+            ->where('created_at', '>=', now()->subHours($windowHours));
+
+        if ((clone $base)->where('ip_hash', $identity['ip_hash'])->exists()) {
+            return 'duplicate_ip';
+        }
+        if ($identity['device_hash']
+            && (clone $base)->where('device_hash', $identity['device_hash'])->exists()) {
+            return 'duplicate_device';
+        }
+        if ($identity['fingerprint_hash']
+            && (clone $base)->where('fingerprint_hash', $identity['fingerprint_hash'])->exists()) {
+            return 'duplicate_fingerprint';
+        }
+        // Event lama sebelum identitas berlapis hanya punya visitor_hash.
+        if ((clone $base)->where('visitor_hash', $identity['visitor_hash'])->exists()) {
+            return 'duplicate_visitor';
+        }
+
+        return null;
+    }
+
+    /**
+     * Batas kecepatan: identitas yang sama menghasilkan terlalu banyak
+     * klik kandidat dalam waktu singkat (pola click farming memakai
+     * banyak link/IP bergantian) ditandai tidak valid.
+     *
+     * @param  array{visitor_hash: string, ip_hash: string, ip_prefix_hash: string, device_hash: ?string, fingerprint_hash: ?string}  $identity
+     */
+    private function velocityReason(Shortlink $link, array $identity): ?string
+    {
+        $matchIdentity = function ($query) use ($identity): void {
+            $query->where('ip_hash', $identity['ip_hash']);
+            if ($identity['device_hash']) {
+                $query->orWhere('device_hash', $identity['device_hash']);
+            }
+            if ($identity['fingerprint_hash']) {
+                $query->orWhere('fingerprint_hash', $identity['fingerprint_hash']);
+            }
+        };
+
+        $perHour = max(1, (int) config('dinozlink.anticheat.max_candidates_per_hour', 60));
+        $lastHour = ShortlinkEvent::query()
+            ->whereIn('status', ['candidate_click', 'valid_click', 'billable_event'])
+            ->where('created_at', '>=', now()->subHour())
+            ->where($matchIdentity)
+            ->count();
+        if ($lastHour >= $perHour) {
+            return 'velocity_limit';
+        }
+
+        $perPublisherDay = max(1, (int) config('dinozlink.anticheat.max_candidates_per_publisher_per_day', 30));
+        $lastDayForPublisher = ShortlinkEvent::query()
+            ->where('user_id', $link->user_id)
+            ->whereIn('status', ['candidate_click', 'valid_click', 'billable_event'])
+            ->where('created_at', '>=', now()->subDay())
+            ->where($matchIdentity)
+            ->count();
+
+        return $lastDayForPublisher >= $perPublisherDay ? 'velocity_limit' : null;
+    }
+
+    /**
+     * @param  array{visitor_hash: string, ip_hash: string, ip_prefix_hash: string, device_hash: ?string, fingerprint_hash: ?string}  $identity
+     */
+    private function recordInvalid(Shortlink $link, ?MonetizationSession $session, string $reason, array $identity, Request $request): ShortlinkEvent
+    {
+        $event = $this->recordEvent($link, $session, 'invalid_click', $reason, $identity, $request);
         $link->increment('invalid_clicks_count');
 
         return $event;
     }
 
-    private function recordEvent(Shortlink $link, ?MonetizationSession $session, string $status, ?string $reason, string $visitorHash, Request $request): ShortlinkEvent
+    /**
+     * @param  array{visitor_hash: string, ip_hash: string, ip_prefix_hash: string, device_hash: ?string, fingerprint_hash: ?string}  $identity
+     */
+    private function recordEvent(Shortlink $link, ?MonetizationSession $session, string $status, ?string $reason, array $identity, Request $request): ShortlinkEvent
     {
         return ShortlinkEvent::query()->create([
             'shortlink_id' => $link->id,
@@ -575,25 +750,17 @@ class RedirectController extends Controller
             'monetization_session_id' => $session?->id,
             'status' => $status,
             'reason' => $reason,
-            'visitor_hash' => $visitorHash,
+            'visitor_hash' => $identity['visitor_hash'],
+            'ip_hash' => $identity['ip_hash'],
+            'ip_prefix_hash' => $identity['ip_prefix_hash'],
+            'device_hash' => $identity['device_hash'] ?? $session?->device_hash,
+            'fingerprint_hash' => $identity['fingerprint_hash'] ?? $session?->fingerprint_hash,
             'referrer_domain' => $this->referrerDomain($request),
             'device_type' => $this->deviceType($request),
             'browser' => $this->browser($request),
             'operating_system' => $this->operatingSystem($request),
             'country_code' => null,
         ]);
-    }
-
-    private function visitorHash(Request $request): string
-    {
-        $key = (string) config('dinozlink.visitor_hash_key');
-        $material = implode('|', [
-            (string) $request->ip(),
-            (string) $request->userAgent(),
-            now()->format('Y-m'),
-        ]);
-
-        return hash_hmac('sha256', $material, $key);
     }
 
     private function referrerDomain(Request $request): ?string

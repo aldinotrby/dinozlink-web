@@ -63,6 +63,7 @@
         <form method="POST" action="{{ route('shortlink.destination', $link->code) }}" id="destination-form">
             @csrf
             <input type="hidden" name="token" value="{{ $token }}">
+            @include('redirect.fingerprint')
             <button class="btn final-button" id="destination-button" type="submit" @disabled($remainingSeconds > 0)>
                 Klik untuk ke Link Tujuan
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
