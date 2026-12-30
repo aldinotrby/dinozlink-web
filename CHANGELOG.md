@@ -4,6 +4,23 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.1.1] - 2026-12-30
+
+Navigasi panel admin di mobile dibuat seperti dashboard member.
+
+### Diubah
+
+- **Bar navigasi bawah admin (mobile)** 5 kolom melayang:
+  Ringkasan | Member | tombol logo DinozLink di tengah untuk
+  Withdrawal (WD) | Iklan | Lainnya. Tombol tengah menonjol seperti
+  tombol logo member, dengan badge jumlah withdrawal menunggu.
+- Menu **Lainnya** membuka sheet berisi Link, Artikel, Earning,
+  Rekonsiliasi, Laporan (badge laporan terbuka), Bantuan, Audit,
+  Pengaturan, Keamanan akun, dan Keluar.
+- Deretan tab atas yang panjang disembunyikan di mobile admin agar
+  tidak dobel; desktop tetap seperti sebelumnya. Konten diberi
+  padding bawah dan bar menghormati safe-area HP.
+
 ## [1.1.0] - 2026-12-30
 
 Fitur Bantuan untuk member, dikelola penuh dari panel admin.
