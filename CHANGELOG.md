@@ -1,0 +1,67 @@
+# Changelog
+
+Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
+[Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
+mengikuti [Semantic Versioning](https://semver.org/lang/id/).
+
+## [1.0.0] - 2026-12-30
+
+Rilis stabil pertama DinozLink: platform shortlink termonetisasi untuk
+publisher Indonesia dengan statistik transparan, ledger saldo append-only,
+dan payout manual.
+
+### Publisher
+
+- Register (kata sandi minimal 8 karakter + huruf kapital + angka + simbol,
+  wajib asal domisili/kota), login email atau Google, logout, profil, ganti
+  kata sandi, verifikasi email, dan reset kata sandi via email.
+- Buat/edit/hapus shortlink dengan alias khusus, judul, catatan, status, dan
+  masa berlaku; validasi URL http/https, reserved slug, anti-loop domain
+  sendiri, serta pemblokiran host privat/loopback/metadata dasar.
+- Salin shortlink dan tampilkan QR code.
+- Dashboard statistik raw visit, klik valid, klik tidak valid, billable
+  event, earning, dan saldo; navigasi mobile dengan bar melayang.
+- Wallet IDR (saldo tersedia, pending, tereservasi) dengan ledger mutasi
+  append-only dan withdrawal manual bank/e-wallet.
+- Tutorial buat link di landing page dan halaman Persyaratan & Aturan.
+
+### Alur pengunjung dan monetisasi
+
+- Landing page lengkap berlogo resmi DinozLink (warna solid dari logo, tanpa
+  gradien) dengan background bergerak dan kalkulator estimasi earning.
+- Klik shortlink melewati 3 halaman blog artikel (timer 25/15/15 detik,
+  syarat scroll) lalu halaman final DinozLink (5 detik, langsung tombol
+  link tujuan tanpa langkah Generate).
+- Anti-fraud berlapis: token tahap sekali pakai tervalidasi server,
+  self-click, bot, dan duplikat tidak dihitung; satu klik terhitung per
+  pengunjung per link per 24 jam (IP + cookie + fingerprint).
+- Validasi klik berbasis rekonsiliasi pendapatan provider iklan: klik
+  selesai menjadi kandidat, lalu pool pendapatan harian dari laporan
+  provider menentukan valid (rata-rata ≥ Rp60/klik), tidak valid
+  (< Rp50/klik), atau zona tahan keputusan admin (Rp50–59,99/klik). Kredit
+  publisher dibatasi maksimal 70% pendapatan per klik.
+
+### Admin
+
+- Akun admin murni kontrol platform: tidak bisa membuat link, wallet, atau
+  withdrawal sebagai member.
+- Panel admin lengkap: ringkasan, kontrol member, moderasi link, earning,
+  withdrawal, laporan abuse, audit log, dan pengaturan monetisasi (CPM,
+  minimum/biaya withdrawal, timer tahap, ambang rekonsiliasi).
+- Manajemen iklan per placement (landing, artikel 1/2/3, final) langsung
+  dari panel admin: tempel script provider, maksimal 3 slot aktif per
+  placement, mode script halaman atau iframe terisolasi.
+- Artikel blog tahap 1–3 dapat dikelola admin; tab Rekonsiliasi untuk
+  entri manual/impor CSV laporan pendapatan provider.
+- Keamanan akun: 2FA TOTP khusus admin dengan recovery code, Cloudflare
+  Turnstile opsional, sesi cookie Laravel Sanctum.
+
+### Catatan
+
+- CPM dan pendapatan **tidak dijamin**: tarif final mengikuti pendapatan
+  nyata jaringan iklan/sponsor dan hasil rekonsiliasi.
+- Belum termasuk: domain/VPS produksi, API statistik provider iklan
+  (Adsterra/HilltopAds) belum terhubung, payout otomatis, referral, dan
+  API publik.
+
+[1.0.0]: https://github.com/aldinotrby/dinozlink-web/releases/tag/v1.0.0
