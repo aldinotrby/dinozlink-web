@@ -1090,7 +1090,7 @@ export function RulesPage() {
         'Klik kandidat: pengunjung asli yang menyelesaikan seluruh halaman perantara dan lolos anti-fraud. Ini belum uang.',
         'Klik valid dan earning lahir setelah pendapatan iklan benar-benar masuk dan direkonsiliasi, biasanya H+1 mengikuti laporan penyedia iklan.',
         'Rata-rata pendapatan per klik di bawah ambang minimum membuat kandidat ditolak; kredit earning dibatasi sebagian dari pendapatan per klik agar pool tidak minus.',
-        'Tarif/CPM contoh yang ditampilkan bukan janji penghasilan. Penghasilan akhir mengikuti pendapatan iklan nyata.',
+        'Tarif member Rp35 per klik valid hasil rekonsiliasi (CPM Rp35.000). Klik kandidat yang pendapatan iklannya di bawah ambang tidak menghasilkan earning.',
         'Earning dari klik yang terbukti curang dapat dibatalkan, termasuk yang sudah masuk saldo pending.',
       ],
     },

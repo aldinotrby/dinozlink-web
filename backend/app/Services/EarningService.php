@@ -29,7 +29,7 @@ class EarningService
             return $existing;
         }
 
-        $cpm = $this->settings->decimal('publisher_cpm_idr', '10000.000000');
+        $cpm = $this->settings->decimal('publisher_cpm_idr', '35000.000000');
         $estimate = bcdiv($cpm, '1000', 6);
 
         return EarningRecord::query()->firstOrCreate(

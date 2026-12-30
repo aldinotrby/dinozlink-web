@@ -105,9 +105,10 @@ Di **Panel Admin -> Pengaturan**: CPM publisher, minimum/biaya withdrawal,
 jumlah tahap artikel, detik minimum per artikel, countdown halaman final,
 syarat scroll, iklan landing/final, dan jendela duplikat.
 
-CPM adalah **pengaturan admin dan estimasi**, bukan janji pendapatan.
-Contoh: target Rp35 per billable klik setara CPM Rp35.000 per 1.000
-billable event. Tarif yang berkelanjutan tetap bergantung pada pendapatan
-jaringan iklan/sponsor nyata, tingkat klik invalid, dan rekonsiliasi;
-earning berstatus pending sampai dikonfirmasi admin. Lihat
-`docs/MONETIZATION_VALIDATION.md`.
+CPM member bawaan adalah **Rp35.000 per 1.000 klik valid hasil
+rekonsiliasi**, setara **Rp35 per klik** untuk member; selisih pendapatan
+provider di atasnya adalah bagian platform. Earning tetap hanya lahir
+setelah rekonsiliasi memenuhi ambang (valid ≥ Rp60/klik, tolak
+< Rp50/klik, tahan Rp50–59,99/klik) dan kredit dibatasi
+`min(CPM/1000, rata-rata × 70%)`. Earning berstatus pending sampai
+dikonfirmasi admin. Lihat `docs/MONETIZATION_VALIDATION.md`.

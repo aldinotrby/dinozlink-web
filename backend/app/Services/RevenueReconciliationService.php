@@ -49,7 +49,7 @@ class RevenueReconciliationService
     public function settingsSnapshot(): array
     {
         return [
-            'publisher_cpm_idr' => $this->settings->decimal('publisher_cpm_idr', '10000'),
+            'publisher_cpm_idr' => $this->settings->decimal('publisher_cpm_idr', '35000'),
             'article_1_seconds' => $this->settings->integer('article_1_seconds', 25),
             'article_2_seconds' => $this->settings->integer('article_2_seconds', 15),
             'article_3_seconds' => $this->settings->integer('article_3_seconds', 15),
@@ -187,7 +187,7 @@ class RevenueReconciliationService
             $average = $candidateCount > 0 ? bcdiv($pool, (string) $candidateCount, 6) : '0.000000';
             $share = $this->settings->decimal('publisher_revenue_share_percent', '70');
             $cap = $this->publisherCap($average, $share);
-            $cpmPerClick = bcdiv($this->settings->decimal('publisher_cpm_idr', '10000'), '1000', 6);
+            $cpmPerClick = bcdiv($this->settings->decimal('publisher_cpm_idr', '35000'), '1000', 6);
             $creditPerClick = bccomp($cpmPerClick, $cap, 6) <= 0 ? $cpmPerClick : $cap;
             $status = $this->decideStatus($reportsCount, $candidateCount, $average, $decision);
 
@@ -668,7 +668,7 @@ class RevenueReconciliationService
     private function previewCreditPerClick(string $date, string $cap, int $candidateCount): string
     {
         if ($candidateCount === 0) {
-            $cpmPerClick = bcdiv($this->settings->decimal('publisher_cpm_idr', '10000'), '1000', 6);
+            $cpmPerClick = bcdiv($this->settings->decimal('publisher_cpm_idr', '35000'), '1000', 6);
 
             return bccomp($cpmPerClick, $cap, 6) <= 0 ? $cpmPerClick : $cap;
         }
@@ -677,7 +677,7 @@ class RevenueReconciliationService
         $estimates = $this->awaitingQuery($date)
             ->pluck('estimated_amount');
         foreach ($estimates as $estimate) {
-            $estimate = $this->money($estimate ?? bcdiv($this->settings->decimal('publisher_cpm_idr', '10000'), '1000', 6));
+            $estimate = $this->money($estimate ?? bcdiv($this->settings->decimal('publisher_cpm_idr', '35000'), '1000', 6));
             $total = bcadd($total, bccomp($estimate, $cap, 6) <= 0 ? $estimate : $cap, 6);
         }
 

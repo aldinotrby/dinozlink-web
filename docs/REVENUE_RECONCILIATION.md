@@ -67,13 +67,13 @@ cap publisher = rata-rata * publisher_revenue_share_percent / 100   (bawaan 70%)
 kredit/klik   = min(CPM/1000, cap publisher)
 ```
 
-Contoh cap: CPM Rp10.000 berarti estimasi Rp10/klik. Bila pool tanggal
-itu Rp55.000 untuk 1.000 kandidat, rata-rata = Rp55/klik (pita tahan).
-Bila admin menyetujui manual, cap = 55 × 70% = Rp38,50, dan kredit =
-min(10, 38,50) = Rp10/klik. Sebaliknya bila CPM dinaikkan menjadi
-Rp100.000 (estimasi Rp100/klik) pada pool yang sama, kredit dibatasi
-cap Rp38,50/klik — total kredit tidak pernah melebihi bagian publisher
-(70%) dari pendapatan provider yang benar-benar dilaporkan.
+Tarif bawaan member adalah CPM Rp35.000, setara Rp35/klik valid.
+Bila rata-rata pendapatan provider Rp60/klik, cap publisher =
+60 × 70% = Rp42 dan kredit = min(35, 42) = Rp35/klik; sisa Rp25 adalah
+bagian platform. Pada gross Rp89/klik member tetap Rp35 dan platform
+memperoleh Rp54. Pada gross Rp50/klik (pita tahan) yang disetujui admin,
+cap = 50 × 70% = Rp35 sehingga member menerima tepat Rp35. Gross di
+bawah Rp50/klik ditolak dan tidak menghasilkan kredit.
 
 Saat disetujui: earning menjadi `estimated` dengan `amount` = kredit,
 wallet publisher dikredit saldo **pending** (ledger idempoten), event
