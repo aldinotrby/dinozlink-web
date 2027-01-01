@@ -1,10 +1,10 @@
 # DinozLink
 
-![Versi](https://img.shields.io/badge/versi-1.4.1-0e8fa8)
+![Versi](https://img.shields.io/badge/versi-1.5.0-0e8fa8)
 
 DinozLink adalah platform shortlink termonetisasi untuk publisher Indonesia, terinspirasi model SafelinkU/ArahLink tetapi dibangun dengan statistik transparan, ledger saldo append-only, dan payout manual.
 
-> **Status:** v1.4.1 — dapat dijalankan dan diuji secara lokal. Domain produksi dan hosting **belum aktif**. Tarif member bawaan adalah **CPM Rp35.000 per 1.000 klik valid hasil rekonsiliasi (Rp35 per klik)**; earning hanya lahir setelah pendapatan penyedia iklan direkonsiliasi dan memenuhi ambang. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+> **Status:** v1.5.0 — dapat dijalankan dan diuji secara lokal. Domain produksi dan hosting **belum aktif**. Tarif member bawaan adalah **CPM Rp35.000 per 1.000 klik valid hasil rekonsiliasi (Rp35 per klik)**; earning hanya lahir setelah pendapatan penyedia iklan direkonsiliasi dan memenuhi ambang. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
 ## Arsitektur
 
@@ -56,6 +56,7 @@ dinozlink-web/
 - Antrean withdrawal: approve, processing, paid, rejected, failed; reject/failed mengembalikan dana melalui ledger.
 - Report abuse publik dan moderasi laporan.
 - Pengaturan CPM member (bawaan Rp35.000 = Rp35/klik valid), minimum/biaya withdrawal, countdown, jendela duplikat, dan mode slot iklan.
+- Rekonsiliasi tiga penyedia (Monetag manual/CSV, HilltopAds dan Adsterra API belum terhubung), pencatatan payout penyedia yang benar-benar diterima, serta dashboard total keuangan dan kesesuaian trafik: raw/kandidat/terverifikasi, pendapatan dilaporkan vs kas cair, kewajiban member, margin pemilik, rasio cakupan kas, peringatan modal talangan, total per penyedia, dan ringkasan harian.
 - Audit log append-only untuk aksi admin penting.
 
 ## Menjalankan secara lokal (VS Code, dua terminal)
