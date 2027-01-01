@@ -81,6 +81,8 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
                 Route::patch('/help/content', [AdminHelpChannelController::class, 'updateContent']);
                 Route::get('/articles', [AdminArticleController::class, 'index']);
                 Route::patch('/articles/{publicId}', [AdminArticleController::class, 'update']);
+                Route::post('/articles/{publicId}/cover', [AdminArticleController::class, 'uploadCover']);
+                Route::delete('/articles/{publicId}/cover', [AdminArticleController::class, 'deleteCover']);
                 Route::get('/shortlinks', [AdminController::class, 'links']);
                 Route::patch('/shortlinks/{publicId}/status', [AdminController::class, 'updateLinkStatus']);
                 Route::get('/withdrawals', [AdminController::class, 'withdrawals']);

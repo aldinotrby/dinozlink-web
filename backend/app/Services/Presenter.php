@@ -101,7 +101,7 @@ class Presenter
             'title' => $article->title,
             'excerpt' => $article->excerpt,
             'body' => $article->body,
-            'cover_url' => $article->cover_url,
+            'cover_url' => ArticleCoverService::displayUrl($article->cover_url),
             'author_name' => $article->author_name,
             'is_published' => (bool) $article->is_published,
             'published_at' => $article->published_at?->toIso8601String(),

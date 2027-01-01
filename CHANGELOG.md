@@ -4,6 +4,31 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.4.0] - 2027-01-01
+
+Upload gambar sampul artikel dari Panel Admin.
+
+### Ditambah
+
+- Sampul artikel tahap 1–3 punya tepat **2 opsi**: **Upload gambar**
+  (pilih file JPG/PNG/WebP maks. 5 MB dari komputer/HP, pratinjau
+  sebelum upload, ganti, dan hapus sampul) atau **URL gambar**
+  (alamat file gambar langsung .jpg/.png/.webp).
+- URL halaman pencarian gambar (mis. Google imgres) dan URL
+  non-gambar ditolak dengan pesan yang jelas, karena menyebabkan
+  sampul rusak.
+- Sampul yang gagal dimuat menampilkan placeholder rapi
+  "Sampul belum tersedia" di panel admin dan halaman artikel,
+  bukan kotak kosong besar.
+- File upload tersimpan dengan nama acak di storage publik dan
+  ter-audit; file lama terhapus saat diganti/dihapus.
+
+### Catatan upgrade
+
+Tanpa migration. Jalankan `git pull origin main`, lalu di `backend`
+jalankan `php artisan storage:link` sekali agar gambar upload bisa
+diakses, kemudian restart backend dan frontend.
+
 ## [1.3.1] - 2027-01-01
 
 Penyelarasan bahasa publik/member: seluruh permukaan yang dilihat

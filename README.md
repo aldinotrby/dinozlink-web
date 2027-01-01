@@ -1,10 +1,10 @@
 # DinozLink
 
-![Versi](https://img.shields.io/badge/versi-1.3.1-0e8fa8)
+![Versi](https://img.shields.io/badge/versi-1.4.0-0e8fa8)
 
 DinozLink adalah platform shortlink termonetisasi untuk publisher Indonesia, terinspirasi model SafelinkU/ArahLink tetapi dibangun dengan statistik transparan, ledger saldo append-only, dan payout manual.
 
-> **Status:** v1.3.1 — dapat dijalankan dan diuji secara lokal. Domain produksi dan hosting **belum aktif**. Tarif member bawaan adalah **CPM Rp35.000 per 1.000 klik valid hasil rekonsiliasi (Rp35 per klik)**; earning hanya lahir setelah pendapatan penyedia iklan direkonsiliasi dan memenuhi ambang. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+> **Status:** v1.4.0 — dapat dijalankan dan diuji secara lokal. Domain produksi dan hosting **belum aktif**. Tarif member bawaan adalah **CPM Rp35.000 per 1.000 klik valid hasil rekonsiliasi (Rp35 per klik)**; earning hanya lahir setelah pendapatan penyedia iklan direkonsiliasi dan memenuhi ambang. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
 ## Arsitektur
 
@@ -98,6 +98,7 @@ akun admin:
 
 ```powershell
 php artisan migrate --seed
+php artisan storage:link
 ```
 
 Terminal 2 — frontend:
@@ -153,7 +154,9 @@ Penting:
   **Clear site data**, kemudian refresh.
 - Berhenti menjalankan: tekan **Ctrl+C** di kedua terminal.
 - Setelah `git pull` yang mengubah backend, jalankan `php artisan migrate`
-  (bukan `migrate:fresh`) di folder `backend`. Setelah pull yang mengubah
+  (bukan `migrate:fresh`) di folder `backend`. Jalankan juga
+  `php artisan storage:link` sekali agar gambar sampul artikel hasil
+  upload bisa diakses. Setelah pull yang mengubah
   frontend, jalankan `npm install` bila `package.json` berubah.
 
 ## Menjalankan di Laragon (virtual host)
