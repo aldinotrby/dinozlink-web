@@ -404,8 +404,125 @@ export interface ReconciliationRecord {
 
 export interface ProviderCredential {
   platform: string
+  label?: string | null
   has_api_key?: boolean
   status?: string | null
+  reporting_mode?: string | null
+  reporting_label?: string | null
+}
+
+export interface ProviderOption {
+  platform: string
+  label: string
+  reporting_mode: string
+  reporting_label: string
+}
+
+export interface ProviderPayout {
+  id: string | number
+  platform: string
+  label?: string | null
+  received_date?: string | null
+  currency?: string | null
+  amount?: string | number | null
+  exchange_rate_idr?: string | number | null
+  amount_idr?: string | number | null
+  method?: string | null
+  period_start?: string | null
+  period_end?: string | null
+  notes?: string | null
+  created_at?: string | null
+}
+
+export interface FinanceProviderTotal {
+  platform: string
+  label: string
+  reporting_mode: string
+  reporting_label: string
+  reported_range_idr: string
+  reported_all_time_idr: string
+  payout_received_range_idr: string
+  payout_received_all_time_idr: string
+  unpaid_reported_all_time_idr: string
+  impressions_range: number
+  provider_clicks_range: number
+}
+
+export interface FinanceDailyRow {
+  date: string
+  raw_visits: number
+  candidate_clicks: number
+  verified_clicks: number
+  rejected_clicks: number
+  invalid_clicks: number
+  reports_count: number
+  revenue_pool_idr: string
+  average_per_candidate_idr: string
+  member_earning_idr: string
+  owner_margin_idr: string
+  threshold_status: string
+}
+
+export interface FinanceWarning {
+  code: string
+  level: 'info' | 'warning' | 'danger' | string
+  message: string
+  amount_idr: string
+}
+
+export interface FinanceOverview {
+  range: { start: string; end: string }
+  include_landing_in_pool: boolean
+  traffic: {
+    raw_visits: number
+    candidate_clicks: number
+    verified_clicks: number
+    rejected_clicks: number
+    invalid_clicks: number
+    awaiting_clicks: number
+    provider_impressions: number
+    provider_clicks: number
+    candidate_ratio: string | null
+    verified_ratio: string | null
+  }
+  revenue: {
+    reported_total_idr: string
+    reported_pool_idr: string
+    reported_landing_idr: string
+    reported_all_time_idr: string
+    per_candidate_click_idr: string
+    per_verified_click_idr: string
+    valid_threshold_idr: string
+    reject_threshold_idr: string
+    plan_scenario_per_click_idr: string
+    plan_status: string
+    member_earning_credited_idr: string
+    owner_margin_reported_idr: string
+    owner_margin_per_verified_click_idr: string
+  }
+  member_obligation: {
+    earning_pending_idr: string
+    available_confirmed_idr: string
+    reserved_idr: string
+    withdrawal_waiting_idr: string
+    withdrawal_waiting_net_idr: string
+    paid_in_range_idr: string
+    paid_all_time_idr: string
+    total_obligation_idr: string
+    note: string
+  }
+  provider_cash: {
+    payout_received_range_idr: string
+    payout_received_all_time_idr: string
+    unpaid_reported_all_time_idr: string
+    cash_margin_range_idr: string
+    cash_needed_all_time_idr: string
+    cash_shortfall_idr: string
+    cash_coverage_ratio: string | null
+  }
+  providers: FinanceProviderTotal[]
+  daily: FinanceDailyRow[]
+  warnings: FinanceWarning[]
 }
 
 export interface ReconciliationData {
@@ -414,5 +531,13 @@ export interface ReconciliationData {
   reports?: ProviderRevenueReport[]
   reconciliations?: ReconciliationRecord[]
   credentials?: ProviderCredential[]
+  providers?: ProviderOption[]
+  payouts?: ProviderPayout[]
+  finance?: FinanceOverview
   csv_columns?: string[]
+  csv_template?: {
+    columns?: string[]
+    header?: string
+    example?: string
+  }
 }

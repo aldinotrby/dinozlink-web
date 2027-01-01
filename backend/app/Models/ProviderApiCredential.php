@@ -15,7 +15,13 @@ use Illuminate\Support\Str;
  */
 class ProviderApiCredential extends Model
 {
-    public const KNOWN_PLATFORMS = ['adsterra', 'hilltopads'];
+    public const KNOWN_PLATFORMS = ['monetag', 'hilltopads', 'adsterra'];
+
+    public const LABELS = [
+        'monetag' => 'Monetag',
+        'hilltopads' => 'HilltopAds',
+        'adsterra' => 'Adsterra',
+    ];
 
     protected $fillable = [
         'public_id', 'platform', 'api_key', 'status', 'last_checked_at',
