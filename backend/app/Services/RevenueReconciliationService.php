@@ -541,8 +541,7 @@ class RevenueReconciliationService
         string $cap,
     ): void {
         $estimate = $this->money($earning->estimated_amount ?? $earning->amount);
-        $reason = 'Rata-rata pendapatan provider Rp'.number_format((float) $average, 2, ',', '.')
-            .' per klik kandidat di bawah ambang rekonsiliasi tanggal '
+        $reason = 'Klik tidak lolos tahap validasi periode '
             .$reconciliation->reconciliation_date->toDateString().'.';
 
         $earning->forceFill([

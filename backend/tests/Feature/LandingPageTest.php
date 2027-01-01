@@ -63,7 +63,7 @@ class LandingPageTest extends TestCase
             ->assertOk()
             ->assertSee('Rp12.500', false)
             ->assertSee('Rp50.000', false)
-            ->assertSee('earning hanya lahir setelah rekonsiliasi pendapatan provider memenuhi ambang', false)
+            ->assertSee('earning hanya masuk saldo pending setelah klik lolos tahap validasi', false)
             ->assertSee('id="billable-range"', false)
             ->assertSee('id="calc-amount"', false)
             ->assertDontSee('testimoni', false);

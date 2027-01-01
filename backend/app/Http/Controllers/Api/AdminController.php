@@ -158,7 +158,7 @@ class AdminController extends Controller
                     ),
                 ],
                 'links' => $links->map(fn (Shortlink $link) => Presenter::shortlink($link))->values(),
-                'earnings' => $earnings->map(fn (EarningRecord $earning) => Presenter::earning($earning))->values(),
+                'earnings' => $earnings->map(fn (EarningRecord $earning) => Presenter::earning($earning, true))->values(),
                 'withdrawals' => $withdrawals->map(fn (Withdrawal $w) => Presenter::withdrawal($w, true))->values(),
             ],
         ]);
@@ -216,7 +216,7 @@ class AdminController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => collect($earnings->items())->map(fn (EarningRecord $e) => Presenter::earning($e))->values(),
+            'data' => collect($earnings->items())->map(fn (EarningRecord $e) => Presenter::earning($e, true))->values(),
             'meta' => ['current_page' => $earnings->currentPage(), 'last_page' => $earnings->lastPage(), 'total' => $earnings->total()],
         ]);
     }

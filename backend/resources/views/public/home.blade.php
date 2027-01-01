@@ -1,7 +1,7 @@
 @extends('layouts.public')
 
 @section('title', 'Shortlink termonetisasi yang transparan')
-@section('description', 'Buat shortlink, pantau kunjungan mentah, klik kandidat, klik valid hasil rekonsiliasi, dan klik tidak valid secara terpisah. Kelola earning pending/terkonfirmasi, wallet ledger, dan withdrawal manual bank/e-wallet melalui DinozLink.')
+@section('description', 'Buat shortlink, pantau kunjungan mentah, klik kandidat, klik terverifikasi, dan klik tidak valid secara terpisah. Kelola earning pending/terkonfirmasi, wallet ledger, dan withdrawal manual bank/e-wallet melalui DinozLink.')
 
 @section('content')
 {{-- ================= HERO ================= --}}
@@ -10,7 +10,7 @@
         <img class="hero-logo" src="{{ asset('images/logo-dinozlink.svg') }}" alt="Logo DinozLink" width="102" height="86">
         <span class="eyebrow"><span class="dot"></span>Platform shortlink publisher Indonesia</span>
         <h1>Ubah tautan menjadi <span class="accent">penghasilan</span> yang <span class="accent-cyan">terukur.</span></h1>
-        <p class="lead">Buat shortlink, bagikan ke audiens, lalu pantau kunjungan mentah, klik kandidat, klik valid hasil rekonsiliasi, dan klik tidak valid secara terpisah. Klik yang selesai alur menjadi kandidat dan baru masuk saldo pending setelah pendapatan iklan direkonsiliasi, biasanya H+1 mengikuti laporan penyedia.</p>
+        <p class="lead">Buat shortlink, bagikan ke audiens, lalu pantau kunjungan mentah, klik kandidat, klik terverifikasi, dan klik tidak valid secara terpisah. Klik yang selesai alur menjadi kandidat dan baru masuk saldo pending setelah tahap validasi periode selesai, biasanya H+1.</p>
         <div class="actions">
             <a class="btn" href="{{ $frontendUrl }}/register">
                 Mulai buat shortlink
@@ -23,7 +23,7 @@
             <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Statistik valid vs tidak valid</span>
             <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Payout bank / e-wallet</span>
         </div>
-        <p class="micro-note">Tanpa janji kaya cepat. Tarif final mengikuti jaringan iklan atau pengiklan langsung yang benar-benar terhubung.</p>
+        <p class="micro-note">Tanpa janji kaya cepat. Earning hanya masuk setelah klik lolos tahap validasi.</p>
     </div>
 
     <div style="position:relative">
@@ -61,7 +61,7 @@
                 <i style="height:38%"></i><i style="height:52%"></i><i style="height:44%"></i><i style="height:63%"></i><i style="height:57%"></i><i style="height:74%"></i><i style="height:66%"></i><i style="height:82%"></i><i style="height:71%"></i><i style="height:90%"></i><i style="height:84%"></i><i style="height:100%"></i>
             </div>
             <div class="mock-wallet">
-                <div class="w pending"><small>Menunggu rekonsiliasi</small><b>Rp48.200</b></div>
+                <div class="w pending"><small>Menunggu validasi</small><b>Rp48.200</b></div>
                 <div class="w"><small>Saldo tersedia</small><b>Rp125.750</b></div>
             </div>
             <p class="micro-note" style="margin:14px 2px 0">Angka di atas hanya contoh tampilan dashboard, bukan statistik pengguna DinozLink.</p>
@@ -70,7 +70,7 @@
 </section>
 
 @if (collect($adSlots ?? [])->where('position', 'top')->isNotEmpty())
-<section class="wrap" aria-label="Iklan">
+<section class="wrap" aria-label="Konten tambahan">
     @include('partials.ad-slots', ['slots' => $adSlots, 'position' => 'top'])
 </section>
 @endif
@@ -84,7 +84,7 @@
         </div>
         <div class="trust-item">
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></div>
-            <div><h3>Statistik terpisah</h3><p>Kunjungan mentah, kandidat, valid hasil rekonsiliasi, dan tidak valid tidak dicampur jadi satu angka.</p></div>
+            <div><h3>Statistik terpisah</h3><p>Kunjungan mentah, kandidat, terverifikasi, dan tidak valid tidak dicampur jadi satu angka.</p></div>
         </div>
         <div class="trust-item">
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-3-2-2.5 2L11 19l-2.5 2L6 19V4a1 1 0 0 1 1-1z" transform="translate(-.5 0)"/><path d="M9 8h6M9 12h6"/></svg></div>
@@ -180,7 +180,7 @@
                 <span class="n">6</span>
                 <div>
                     <h3>Bagikan dan pantau hasilnya</h3>
-                    <p>Sebarkan tautan ke blog, media sosial, dan komunitas. Pengunjung melewati halaman perantara lalu sampai ke tujuan; satu pengunjung dihitung satu klik terhitung per link per 24 jam, dan earning masuk saldo pending setelah rekonsiliasi pendapatan, biasanya H+1.</p>
+                    <p>Sebarkan tautan ke blog, media sosial, dan komunitas. Pengunjung melewati halaman perantara lalu sampai ke tujuan; satu pengunjung dihitung satu klik terhitung per link per 24 jam, dan earning masuk saldo pending setelah tahap validasi selesai, biasanya H+1.</p>
                 </div>
             </li>
         </ol>
@@ -239,7 +239,7 @@
         <article class="card feature reveal d2">
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></div>
             <h3>Statistik empat lapis</h3>
-            <p>Kunjungan mentah, klik kandidat, klik valid hasil rekonsiliasi, dan klik tidak valid dihitung terpisah, lengkap dengan grafik dashboard.</p>
+            <p>Kunjungan mentah, klik kandidat, klik terverifikasi, dan klik tidak valid dihitung terpisah, lengkap dengan grafik dashboard.</p>
         </article>
         <article class="card feature reveal d3">
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2.5h6"/></svg></div>
@@ -270,7 +270,7 @@
 </section>
 
 @if (collect($adSlots ?? [])->where('position', 'middle')->isNotEmpty())
-<section class="wrap" aria-label="Iklan">
+<section class="wrap" aria-label="Konten tambahan">
     @include('partials.ad-slots', ['slots' => $adSlots, 'position' => 'middle'])
 </section>
 @endif
@@ -284,7 +284,7 @@
             <p class="lead">Dashboard DinozLink memisahkan angka yang sering dicampur layanan lain, supaya Anda tahu persis kunjungan mana yang benar-benar bernilai.</p>
             <ul class="check-list">
                 <li><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span><strong>Grafik 14 hari</strong> untuk kunjungan dan klik kandidat, bukan hanya total seumur tautan.</span></li>
-                <li><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span><strong>Menunggu rekonsiliasi vs pending vs terkonfirmasi</strong> dibedakan jelas; kandidat tidak menyamar sebagai saldo.</span></li>
+                <li><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span><strong>Menunggu validasi vs pending vs terkonfirmasi</strong> dibedakan jelas; kandidat tidak menyamar sebagai saldo.</span></li>
                 <li><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span><strong>Riwayat ledger lengkap</strong> untuk setiap earning, reservasi, pembayaran, dan pengembalian dana.</span></li>
                 <li><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span><strong>Kelola banyak tautan</strong> dengan pencarian, pagination, status, dan masa berlaku per shortlink.</span></li>
             </ul>
@@ -307,10 +307,10 @@
                 <i style="height:34%"></i><i style="height:48%"></i><i style="height:42%"></i><i style="height:58%"></i><i style="height:51%"></i><i style="height:69%"></i><i style="height:62%"></i><i style="height:78%"></i><i style="height:70%"></i><i style="height:86%"></i><i style="height:79%"></i><i style="height:94%"></i><i style="height:88%"></i><i style="height:100%"></i>
             </div>
             <div class="mock-wallet">
-                <div class="w pending"><small>Pending rekonsiliasi</small><b>Rp62.150</b></div>
+                <div class="w pending"><small>Pending validasi</small><b>Rp62.150</b></div>
                 <div class="w"><small>Terkonfirmasi</small><b>Rp310.400</b></div>
             </div>
-            <p class="micro-note" style="margin:14px 2px 0">Contoh visual dashboard. Angka sebenarnya mengikuti trafik dan rekonsiliasi akun Anda.</p>
+            <p class="micro-note" style="margin:14px 2px 0">Contoh visual dashboard. Angka sebenarnya mengikuti trafik dan hasil validasi akun Anda.</p>
         </div>
     </div>
 </section>
@@ -320,16 +320,16 @@
     <div class="section-head reveal">
         <span class="eyebrow">Kalkulator estimasi</span>
         <h2>Hitung potensi earning <span class="accent">dengan asumsi terbuka.</span></h2>
-        <p class="lead">Geser jumlah klik valid hasil rekonsiliasi untuk melihat estimasi berdasarkan CPM member yang sedang dikonfigurasi. Ini alat perencanaan; earning hanya lahir setelah rekonsiliasi pendapatan provider memenuhi ambang.</p>
+        <p class="lead">Geser jumlah klik terverifikasi untuk melihat estimasi berdasarkan CPM member yang sedang dikonfigurasi. Ini alat perencanaan; earning hanya masuk saldo pending setelah klik lolos tahap validasi.</p>
     </div>
     <div class="calc">
         <div class="card reveal">
-            <label for="billable-range">Jumlah klik valid hasil rekonsiliasi per bulan</label>
+            <label for="billable-range">Jumlah klik terverifikasi per bulan</label>
             <div class="range-row">
                 <input type="range" id="billable-range" min="0" max="100000" step="500" value="10000" aria-describedby="calc-note">
-                <input type="number" id="billable-input" min="0" max="10000000" step="500" value="10000" aria-label="Jumlah klik valid hasil rekonsiliasi per bulan">
+                <input type="number" id="billable-input" min="0" max="10000000" step="500" value="10000" aria-label="Jumlah klik terverifikasi per bulan">
             </div>
-            <div class="calc-presets" role="group" aria-label="Pilihan cepat jumlah klik valid hasil rekonsiliasi">
+            <div class="calc-presets" role="group" aria-label="Pilihan cepat jumlah klik terverifikasi">
                 <button type="button" data-events="1000">1.000</button>
                 <button type="button" data-events="5000">5.000</button>
                 <button type="button" data-events="10000" class="active">10.000</button>
@@ -339,7 +339,7 @@
             <div class="calc-result" aria-live="polite">
                 <small>Estimasi earning per bulan</small>
                 <div class="amount" id="calc-amount">Rp{{ number_format((float) $cpmSample * 10, 0, ',', '.') }}</div>
-                <p id="calc-note">Berdasarkan CPM member Rp{{ number_format((float) $cpmSample, 0, ',', '.') }} per 1.000 klik valid hasil rekonsiliasi (Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik). Contoh: 50.000 klik valid = Rp{{ number_format((float) $cpmSample * 50, 0, ',', '.') }}. Klik kandidat yang pool pendapatan iklannya di bawah ambang tidak masuk pending.</p>
+                <p id="calc-note">Berdasarkan CPM member Rp{{ number_format((float) $cpmSample, 0, ',', '.') }} per 1.000 klik terverifikasi (Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik). Contoh: 50.000 klik valid = Rp{{ number_format((float) $cpmSample * 50, 0, ',', '.') }}. Klik kandidat yang tidak lolos tahap validasi tidak masuk pending.</p>
             </div>
         </div>
         <aside class="card price-card reveal d1" id="tarif" aria-label="Ringkasan tarif member dan pembayaran">
@@ -349,7 +349,7 @@
             <div class="stat"><span>Minimum withdrawal</span><b>Rp{{ number_format((float) $minimumWithdrawal, 0, ',', '.') }}</b></div>
             <div class="stat"><span>Metode payout</span><b>Bank / e-wallet manual</b></div>
             <div class="stat"><span>Status earning awal</span><b>Pending</b></div>
-            <div class="notice"><strong>Catatan jujur:</strong> member menerima Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik yang lolos rekonsiliasi pendapatan provider. Klik kandidat di bawah ambang pendapatan tidak menghasilkan earning, dan earning menjadi saldo tersedia setelah dikonfirmasi dari pendapatan iklan yang benar-benar diterima. Baca <a href="{{ route('legal', 'payment') }}" style="font-weight:800;text-decoration:underline">kebijakan pembayaran</a> untuk detailnya.</div>
+            <div class="notice"><strong>Catatan jujur:</strong> member menerima Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik yang lolos tahap validasi. Klik kandidat yang tidak lolos validasi tidak menghasilkan earning, dan earning menjadi saldo tersedia setelah dikonfirmasi admin. Baca <a href="{{ route('legal', 'payment') }}" style="font-weight:800;text-decoration:underline">kebijakan pembayaran</a> untuk detailnya.</div>
         </aside>
     </div>
 </section>
@@ -373,14 +373,14 @@
             <p>Pengunjung menyelesaikan countdown, token sekali pakai tervalidasi server, dan pemeriksaan dasar bot/self-click lolos.</p>
         </article>
         <article class="card flow-card reveal d2">
-            <span class="tag billable">Tahap 3 · Valid hasil rekonsiliasi</span>
+            <span class="tag billable">Tahap 3 · Terverifikasi</span>
             <h3>Klik kandidat</h3>
-            <p>Klik kandidat yang pendapatan pool iklan periodenya mencapai ambang valid. Hanya tahap inilah yang masuk saldo pending.</p>
+            <p>Klik kandidat yang lolos tahap validasi periode. Hanya tahap inilah yang masuk saldo pending.</p>
         </article>
     </div>
     <div class="invalid-box reveal">
         <h3>Yang tidak menghasilkan earning</h3>
-        <p>Agar pengiklan dan publisher sama-sama terlindungi, kunjungan berikut ditandai tidak valid dan tidak menjadi klik kandidat:</p>
+        <p>Agar perhitungan tetap adil, kunjungan berikut ditandai tidak valid dan tidak menjadi klik kandidat:</p>
         <div class="invalid-tags">
             <span>Klik pemilik sendiri</span>
             <span>Bot / trafik otomatis</span>
@@ -454,15 +454,15 @@
     <div class="faq">
         <details class="reveal">
             <summary>Apakah CPM Rp{{ number_format((float) $cpmSample, 0, ',', '.') }} dibayar untuk semua klik?<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-            <div class="answer"><p>Tidak semua klik. CPM tersebut setara Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik valid hasil rekonsiliasi. Klik awal berstatus kandidat; earning hanya masuk pending bila rata-rata pendapatan provider periode itu memenuhi ambang, dan kredit tetap dibatasi bagian publisher dari pendapatan nyata.</p></div>
+            <div class="answer"><p>Tidak semua klik. CPM tersebut setara Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik terverifikasi. Klik awal berstatus kandidat; earning hanya masuk pending setelah klik lolos tahap validasi periode.</p></div>
         </details>
         <details class="reveal">
             <summary>Apa bedanya klik kandidat dan klik valid?<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-            <div class="answer"><p>Klik kandidat adalah kunjungan yang menyelesaikan alur artikel dan lolos anti-fraud. Klik menjadi valid dan masuk saldo pending hanya setelah laporan pendapatan penyedia iklan direkonsiliasi, biasanya H+1; bila rata-rata pendapatan per klik di bawah ambang tolak, klik tidak masuk pending.</p></div>
+            <div class="answer"><p>Klik kandidat adalah kunjungan yang menyelesaikan alur artikel dan lolos anti-fraud. Klik menjadi terverifikasi dan masuk saldo pending hanya setelah tahap validasi periode selesai, biasanya H+1; klik yang tidak lolos validasi tidak masuk pending.</p></div>
         </details>
         <details class="reveal">
             <summary>Kapan earning bisa ditarik?<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-            <div class="answer"><p>Klik kandidat menunggu rekonsiliasi pendapatan iklan. Bila lolos ambang, earning masuk saldo pending; setelah dikonfirmasi admin, saldo berpindah menjadi tersedia dan dapat diajukan withdrawal bila mencapai minimum Rp{{ number_format((float) $minimumWithdrawal, 0, ',', '.') }}.</p></div>
+            <div class="answer"><p>Klik kandidat menunggu tahap validasi. Bila lolos, earning masuk saldo pending; setelah dikonfirmasi admin, saldo berpindah menjadi tersedia dan dapat diajukan withdrawal bila mencapai minimum Rp{{ number_format((float) $minimumWithdrawal, 0, ',', '.') }}.</p></div>
         </details>
         <details class="reveal">
             <summary>Bagaimana proses withdrawal-nya?<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
@@ -470,7 +470,7 @@
         </details>
         <details class="reveal">
             <summary>Bolehkah mengklik shortlink sendiri?<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-            <div class="answer"><p>Tidak untuk menghasilkan earning. Klik pemilik sendiri, bot, click farming, dan manipulasi countdown ditandai tidak valid. Trafik seperti itu merugikan pengiklan dan dapat membuat akun ditangguhkan.</p></div>
+            <div class="answer"><p>Tidak untuk menghasilkan earning. Klik pemilik sendiri, bot, click farming, dan manipulasi countdown ditandai tidak valid. Trafik seperti itu dapat membuat akun ditangguhkan.</p></div>
         </details>
         <details class="reveal">
             <summary>Konten apa saja yang dilarang?<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
@@ -480,7 +480,7 @@
 </section>
 
 @if (collect($adSlots ?? [])->whereIn('position', ['bottom', 'sidebar'])->isNotEmpty())
-<section class="wrap" aria-label="Iklan">
+<section class="wrap" aria-label="Konten tambahan">
     @include('partials.ad-slots', ['slots' => $adSlots, 'position' => ['bottom', 'sidebar']])
 </section>
 @endif
@@ -493,7 +493,7 @@
         <div class="cta-blob" aria-hidden="true"></div>
         <img src="{{ asset('images/logo-dinozlink.svg') }}" alt="Logo DinozLink" width="124" height="104">
         <h2>Mulai ubah tautan Anda jadi penghasilan terukur.</h2>
-        <p>Buat akun, buat shortlink pertama, dan pantau sendiri perbedaan kunjungan mentah, klik kandidat, dan klik valid hasil rekonsiliasi dari dashboard DinozLink.</p>
+        <p>Buat akun, buat shortlink pertama, dan pantau sendiri perbedaan kunjungan mentah, klik kandidat, dan klik terverifikasi dari dashboard DinozLink.</p>
         <div class="actions">
             <a class="btn" href="{{ $frontendUrl }}/register">Buat akun gratis</a>
             <a class="btn secondary" href="{{ $frontendUrl }}/login">Sudah punya akun? Masuk</a>
