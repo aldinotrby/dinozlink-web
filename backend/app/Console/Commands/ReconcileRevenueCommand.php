@@ -26,13 +26,12 @@ class ReconcileRevenueCommand extends Command
         }
 
         $this->info(sprintf(
-            'Rekonsiliasi %s: status=%s kandidat=%d disetujui=%d ditolak=%d ditahan=%d pool=Rp%s rata-rata=Rp%s/klik.',
+            'Rekonsiliasi %s: status=%s kandidat=%d disetujui=%d ditolak=%d pool=Rp%s rata-rata=Rp%s/klik.',
             $result->reconciliation_date->toDateString(),
             $result->status,
             $result->candidate_count,
             $result->approved_count,
             $result->rejected_count,
-            $result->held_count,
             number_format((float) $result->pool_revenue_idr, 2, ',', '.'),
             number_format((float) $result->average_revenue_per_click_idr, 2, ',', '.'),
         ));

@@ -187,8 +187,8 @@ class AdminReconciliationController extends Controller
             ],
             'message' => match ($result->status) {
                 'approved' => 'Rekonsiliasi disetujui; kredit pending masuk wallet publisher.',
-                'rejected' => 'Rekonsiliasi ditolak; kandidat ditandai reconciliation_rejected.',
-                'held' => 'Rekonsiliasi ditahan di pita ambang; menunggu keputusan manual admin.',
+                'rejected' => 'Pool pendapatan nol; tidak ada klik yang dapat disetujui pada periode ini.',
+                'partially_approved' => 'Rekonsiliasi disetujui sebagian secara proporsional; klik dalam kuota dikreditkan ke saldo pending member.',
                 default => 'Belum ada laporan provider untuk tanggal ini; kandidat tetap menunggu.',
             },
         ]);

@@ -354,15 +354,41 @@ export interface SecurityConfig {
 /** Nilai pengaturan bisa datang sebagai string, number, atau boolean. */
 export type ReconciliationSettings = Record<string, string | number | boolean | null | undefined>
 
+export interface ReconciliationMemberBreakdown {
+  user_id?: string | null
+  member_id?: string | null
+  name?: string | null
+  email?: string | null
+  candidate_count: number
+  approved_quota_count: number
+  approved_count?: number
+  rejected_count: number
+  credit_idr?: string | number | null
+  total_credit_idr?: string | number | null
+}
+
 export interface ReconciliationPeriod {
   date: string
   candidate_count?: number | null
+  approved_quota_count?: number | null
+  approved_count?: number | null
+  rejected_count?: number | null
+  held_count?: number | null
+  member_breakdown?: ReconciliationMemberBreakdown[]
+  pool_revenue_idr?: string | number | null
   total_revenue_idr?: string | number | null
+  average_revenue_per_click_idr?: string | number | null
   average_per_click_idr?: string | number | null
   status?: string | null
+  preview_status?: string | null
+  is_processed?: boolean
+  awaiting_count?: number | null
   credit_per_click_idr?: string | number | null
+  total_credit_idr?: string | number | null
   total_credited_idr?: string | number | null
+  reports_count?: number | null
   report_count?: number | null
+  target_revenue_per_click_idr?: string | number | null
   reconciliation_id?: string | number | null
   id?: string | number | null
 }
@@ -393,9 +419,16 @@ export interface ReconciliationRecord {
   status?: string | null
   decision?: string | null
   candidate_count?: number | null
+  approved_quota_count?: number | null
+  approved_count?: number | null
+  rejected_count?: number | null
+  held_count?: number | null
+  pool_revenue_idr?: string | number | null
   total_revenue_idr?: string | number | null
+  average_revenue_per_click_idr?: string | number | null
   average_per_click_idr?: string | number | null
   credit_per_click_idr?: string | number | null
+  total_credit_idr?: string | number | null
   total_credited_idr?: string | number | null
   processed_at?: string | null
   reversed_at?: string | null
@@ -493,7 +526,8 @@ export interface FinanceOverview {
     per_candidate_click_idr: string
     per_verified_click_idr: string
     valid_threshold_idr: string
-    reject_threshold_idr: string
+    target_revenue_per_click_idr?: string
+    approval_rule?: string
     plan_scenario_per_click_idr: string
     plan_status: string
     member_earning_credited_idr: string

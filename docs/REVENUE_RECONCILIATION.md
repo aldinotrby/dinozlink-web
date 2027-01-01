@@ -28,68 +28,60 @@ melainkan menunggu laporan provider lalu merekonsiliasi per tanggal.
 4. **Belum ada kredit wallet** pada tahap kandidat. Saldo pending baru
    bertambah bila rekonsiliasi menyetujui tanggal tersebut.
 
-## Pool, rata-rata, dan ambang
+## Pool, target, dan kuota persetujuan sebagian proporsional
 
-Untuk satu tanggal, pool adalah total `revenue_idr` laporan provider
-aktif pada placement `article_1`, `article_2`, `article_3`, `final`,
-dan `flow_total`. Placement `landing` hanya ikut bila setting
-`reconciliation_include_landing` aktif (bawaan mati) atau admin
-memintanya saat proses.
+Untuk satu tanggal, sistem menjumlahkan laporan aktif placement
+artikel 1/2/3/final/flow_total menjadi **total pool**. Laporan landing
+hanya ikut pool bila `reconciliation_include_landing` aktif. Rata-rata
+adalah total pool dibagi klik kandidat tanggal itu.
 
-> Peringatan dobel hitung: jangan memasukkan laporan per placement
-> **dan** `flow_total` untuk pendapatan yang sama. Pilih salah satu
-> cara pelaporan per provider/tanggal.
+Target bawaan adalah **Rp60 pendapatan per klik disetujui**
+(`reconciliation_valid_threshold_idr`, label UI: target pendapatan per
+klik disetujui). Aturannya:
 
-Rata-rata pendapatan provider per klik kandidat:
-
-```
-rata-rata = pool / jumlah kandidat awaiting tanggal tersebut
-```
-
-Keputusan (setting dapat diubah admin):
-
-| Kondisi | Hasil |
+| Keadaan pool | Hasil |
 | --- | --- |
-| Belum ada laporan aktif | `awaiting_reports`, tanpa kredit |
-| Rata-rata >= `reconciliation_valid_threshold_idr` (bawaan Rp60) | Disetujui |
-| Rata-rata < `reconciliation_reject_threshold_idr` (bawaan Rp50) | Ditolak (`reconciliation_rejected`) |
-| Rp50 <= rata-rata < Rp60 | Ditahan (`held`) sampai admin memutuskan manual `approve`/`reject` |
+| Belum ada laporan | `awaiting_reports`; kandidat tetap menunggu, belum ada kredit |
+| Rata-rata ≥ Rp60/klik kandidat | Semua kandidat disetujui (`approved`) |
+| Total pool > 0 tetapi rata-rata < Rp60 | Kuota `floor(total pool / Rp60)`, minimal **1 klik**, disetujui sebagian (`partially_approved`); sisa ditolak periode itu |
+| Total pool = 0 | Kuota 0; tidak ada klik yang disetujui (`rejected`) |
 
-Keputusan manual hanya berlaku di pita tahan; di luar pita itu ambang
-otomatis yang menentukan.
+**Pool positif tidak pernah menolak semua klik.** Contoh: 100 kandidat
+dengan pool Rp4.000 (rata-rata Rp40) menyetujui
+`floor(4000 / 60) = 66` klik dan menolak 34. Pool Rp7.000 untuk 100
+kandidat menyetujui semuanya. Pool kecil positif, misalnya Rp1,
+tetap menyetujui 1 klik terbaik.
 
-## Kredit per klik dan cap publisher
+Kuota dibagi **proporsional per member** berdasarkan kontribusi klik
+kandidat dengan metode largest remainder. Contoh kontribusi
+50/30/20 dari 100 kandidat dengan kuota 66 menghasilkan 33/20/13.
+Di dalam member, klik kualitas terbaik dipilih lebih dulu (sinyal
+perangkat/browser/sistem/referrer/negara dan sesi yang lengkap),
+lalu yang paling awal bila kualitas sama.
 
-Kredit per klik yang disetujui dibatasi dua arah:
+Preview di Panel Admin → Rekonsiliasi menampilkan sebelum proses:
+total pool, jumlah kandidat, rata-rata, kuota disetujui, jumlah
+ditolak, total kredit, dan rincian per member. Riwayat proses juga
+mencatat kuota disetujui dan jumlah ditolak.
 
+Kredit per klik dalam kuota:
+
+```text
+cap publisher = max(target, total pool / kuota) * publisher_revenue_share_percent / 100 (bawaan 70%)
+kredit/klik   = min(CPM publisher / 1000, cap publisher)
 ```
-cap publisher = rata-rata * publisher_revenue_share_percent / 100   (bawaan 70%)
-kredit/klik   = min(CPM/1000, cap publisher)
-```
 
-Tarif bawaan member adalah CPM Rp35.000, setara Rp35/klik valid.
-Bila rata-rata pendapatan provider Rp60/klik, cap publisher =
-60 × 70% = Rp42 dan kredit = min(35, 42) = Rp35/klik; sisa Rp25 adalah
-bagian platform. Pada gross Rp89/klik member tetap Rp35 dan platform
-memperoleh Rp54. Pada gross Rp50/klik (pita tahan) yang disetujui admin,
-cap = 50 × 70% = Rp35 sehingga member menerima tepat Rp35. Gross di
-bawah Rp50/klik ditolak dan tidak menghasilkan kredit.
+Dengan CPM Rp35.000, target Rp60, dan bagian publisher 70%, cap adalah
+Rp42 sehingga kredit tetap **Rp35/klik**. Pool Rp8.900 untuk 100 klik
+(rata-rata Rp89) menyetujui semua dan member menerima total Rp3.500.
+Pool Rp4.000 untuk 100 klik mengkreditkan 66 × Rp35 = Rp2.310.
 
-Saat disetujui: earning menjadi `estimated` dengan `amount` = kredit,
-wallet publisher dikredit saldo **pending** (ledger idempoten), event
-`valid_click` + `billable_event` dicatat, dan counter tautan naik.
-Earning `estimated` kemudian dikonfirmasi admin menjadi saldo tersedia
-lewat alur konfirmasi yang sudah ada. Saat ditolak: earning menjadi
-`reconciliation_rejected` dengan alasan, tanpa kredit wallet.
-
-Memproses ulang tanggal yang sudah final bersifat idempoten (tidak ada
-kredit ganda). Rekonsiliasi yang sudah diproses dapat **dibalik**
-(reverse): kredit pending ditarik lewat baris ledger debit reversal
-(ledger tetap append-only), earning kembali
-`awaiting_reconciliation`, status rekonsiliasi menjadi `reversed`, lalu
-tanggal itu dapat diproses ulang, misalnya setelah laporan koreksi
-masuk. Earning yang sudah `confirmed` ke saldo tersedia memblokir
-reversal dengan error validasi.
+Kredit masuk saldo pending; saldo tersedia bertambah setelah earning
+pending dikonfirmasi admin. Proses ulang periode final bersifat
+idempotent. Reverse periode `approved`, `partially_approved`, atau
+`rejected` menarik kredit pending melalui ledger reversal append-only
+dan mengembalikan earning ke kandidat menunggu, kecuali earning yang
+sudah dikonfirmasi memblokir reverse.
 
 ## Laporan manual dan CSV
 
@@ -181,7 +173,7 @@ Dashboard memisahkan tiga lapis angka:
 2. **Pendapatan dilaporkan** — total laporan aktif, pool klik
    (placement artikel/final/flow_total; landing hanya bila setting
    mengizinkan), pendapatan landing, rata-rata per klik kandidat dan
-   per klik terverifikasi, status terhadap ambang lolos bawaan Rp60
+   per klik terverifikasi, status kuota terhadap target bawaan Rp60
    dan skenario rencana Rp97/klik, earning member yang dikreditkan,
    serta margin pemilik dari laporan dan per klik terverifikasi.
 3. **Kas nyata** — payout penyedia yang benar-benar sudah diterima,
@@ -235,7 +227,8 @@ Endpoint admin:
 - Peringatan muncul bila kas belum menutup kewajiban, pendapatan
   pool dilaporkan lebih kecil dari earning member yang dikreditkan,
   ada kandidat tanpa laporan, atau rata-rata per kandidat masih di
-  bawah ambang lolos.
+  bawah target sehingga periode masuk kuota sebagian proporsional.
 - Tabel harian menampilkan tanggal, raw, kandidat, terverifikasi,
   pendapatan pool, rata-rata/klik, earning member, margin, dan status
-  ambang. Data kosong tampil 0; dashboard tidak mengarang angka.
+  kuota (`partial_proportional` untuk pool positif di bawah target,
+  `zero_pool` untuk pool nol). Data kosong tampil 0; dashboard tidak mengarang angka.
