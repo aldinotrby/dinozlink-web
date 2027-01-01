@@ -2507,7 +2507,7 @@ function SettingsSection({
           </p>
         </div>
 
-        {numberField('minimum_withdrawal_idr', 'Minimum withdrawal (Rp)', 'Saldo tersedia minimum agar member bisa mengajukan payout.', { min: 1 })}
+        {numberField('minimum_withdrawal_idr', 'Minimum withdrawal (Rp)', 'Saldo tersedia minimum agar member bisa mengajukan payout. Bawaan Rp50.000 dan dapat diubah admin.', { min: 1 })}
         {numberField('withdrawal_fee_idr', 'Biaya withdrawal (Rp)', 'Dipotong dari nominal payout member.', { min: 0 })}
         {numberField('countdown_seconds', 'Countdown halaman landing (detik)', 'Waktu tunggu di halaman awal sebelum tombol lanjut aktif.', { min: 0, max: 60 })}
         {numberField('article_1_seconds', 'Artikel 1 — detik minimum', 'Pengunjung harus berada di artikel tahap 1 minimal selama ini sebelum bisa lanjut. Bawaan 25 detik.', { min: 0, max: 300 })}

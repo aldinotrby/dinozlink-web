@@ -4,6 +4,43 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.6.1] - 2027-01-01
+
+Minimum withdrawal menjadi Rp50.000.
+
+### Diubah
+
+- Minimum withdrawal bawaan untuk instalasi baru adalah **Rp50.000**.
+- Migration memperbarui nilai minimum withdrawal pada database
+  existing menjadi Rp50.000 tanpa mengubah saldo atau data lain.
+  Admin tetap dapat mengubahnya lagi di Panel Admin → Pengaturan.
+- Landing, FAQ, kebijakan pembayaran, dashboard member, halaman
+  withdrawal, Persyaratan & Aturan, dan panel admin konsisten
+  menampilkan minimum Rp50.000 atau nilai pengaturan yang berlaku.
+- Model earning tidak berubah: klik kandidat tetap menunggu tahap
+  validasi periode (biasanya H+1) sebelum earning masuk saldo pending.
+
+### Catatan upgrade
+
+Jalankan `git pull origin main`, lalu di `backend` jalankan
+`php artisan migrate` (bukan `migrate:fresh`), kemudian restart
+backend dan frontend.
+
+## [1.6.0] - 2027-01-01
+
+Validasi klik menjadi persetujuan sebagian proporsional.
+
+### Diubah
+
+- Rata-rata pool Rp60 atau lebih per klik kandidat: semua klik
+  disetujui, member menerima Rp35 per klik.
+- Pool positif di bawah rata-rata itu: kuota klik disetujui dihitung
+  dari total pool dibagi Rp60, minimal 1 klik, lalu dibagi
+  proporsional per member. Tidak ada lagi penolakan seluruh klik
+  satu periode selama pool berisi.
+- Panel admin menampilkan preview kuota disetujui/ditolak dan
+  rincian per member sebelum proses.
+
 ## [1.5.0] - 2027-01-01
 
 Dashboard total keuangan dan kesesuaian trafik.
