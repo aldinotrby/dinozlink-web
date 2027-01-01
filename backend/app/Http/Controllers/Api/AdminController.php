@@ -401,7 +401,6 @@ class AdminController extends Controller
             'article_3_seconds' => ['sometimes', 'integer', 'min:0', 'max:300'],
             'final_countdown_seconds' => ['sometimes', 'integer', 'min:0', 'max:60'],
             'reconciliation_valid_threshold_idr' => ['sometimes', 'numeric', 'min:0', 'max:100000000'],
-            'reconciliation_reject_threshold_idr' => ['sometimes', 'numeric', 'min:0', 'max:100000000'],
             'publisher_revenue_share_percent' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'reconciliation_include_landing' => ['sometimes', 'boolean'],
             'scroll_required' => ['sometimes', 'boolean'],
@@ -416,12 +415,6 @@ class AdminController extends Controller
         }
 
         $merged = array_merge($settings->all(), $data);
-        if ((float) ($merged['reconciliation_reject_threshold_idr'] ?? 50)
-            > (float) ($merged['reconciliation_valid_threshold_idr'] ?? 60)) {
-            throw ValidationException::withMessages([
-                'reconciliation_reject_threshold_idr' => 'Ambang tolak tidak boleh lebih besar dari ambang valid.',
-            ]);
-        }
 
         $old = $settings->all();
         $updated = $settings->setMany($data, $request->user()->id);
