@@ -94,6 +94,9 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
                 Route::post('/reconciliation/process', [AdminReconciliationController::class, 'process']);
                 Route::post('/reconciliation/{publicId}/reverse', [AdminReconciliationController::class, 'reverse']);
                 Route::patch('/reconciliation/credentials', [AdminReconciliationController::class, 'updateCredentials']);
+                Route::post('/reconciliation/payouts', [AdminReconciliationController::class, 'storePayout']);
+                Route::patch('/reconciliation/payouts/{publicId}', [AdminReconciliationController::class, 'updatePayout']);
+                Route::delete('/reconciliation/payouts/{publicId}', [AdminReconciliationController::class, 'destroyPayout']);
                 Route::get('/settings', [AdminController::class, 'settings']);
                 Route::patch('/settings', [AdminController::class, 'updateSettings']);
                 Route::get('/abuse-reports', [AdminController::class, 'abuseReports']);

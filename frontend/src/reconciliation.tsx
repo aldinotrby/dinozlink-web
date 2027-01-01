@@ -9,14 +9,19 @@ import {
   Hourglass,
   Info,
   KeyRound,
+  Pencil,
   Play,
   RotateCcw,
   Scale,
+  Trash2,
   Upload,
+  Wallet,
 } from 'lucide-react'
 import { api, jsonBody } from './api'
 import type {
+  FinanceOverview,
   ProviderCredential,
+  ProviderPayout,
   ProviderRevenueReport,
   ReconciliationData,
   ReconciliationPeriod,
@@ -42,7 +47,11 @@ import {
 
 type Notify = (message: string, isError?: boolean) => void
 
-const PLATFORM_SUGGESTIONS = ['Adsterra', 'Monetag', 'HilltopAds', 'Clickadu', 'Sponsor langsung', 'Lainnya']
+const PROVIDER_OPTIONS = [
+  { id: 'monetag', label: 'Monetag', reportingLabel: 'Manual/CSV' },
+  { id: 'hilltopads', label: 'HilltopAds', reportingLabel: 'API belum terhubung' },
+  { id: 'adsterra', label: 'Adsterra', reportingLabel: 'API belum terhubung' },
+]
 
 const PLACEMENT_OPTIONS = [
   { id: '', label: 'Semua placement (agregat harian)' },
@@ -92,12 +101,47 @@ function normStatus(status: string | null | undefined): string {
   return (status ?? '').trim().toLowerCase()
 }
 
+function todayJakarta(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date())
+}
+
+function addDays(dateValue: string, days: number): string {
+  const date = new Date(`${dateValue}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
 /** Tanggal kemarin menurut zona Asia/Jakarta (laporan provider biasanya H+1). */
 function yesterdayJakarta(): string {
-  const todayJakarta = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date())
-  const date = new Date(`${todayJakarta}T00:00:00Z`)
-  date.setUTCDate(date.getUTCDate() - 1)
-  return date.toISOString().slice(0, 10)
+  return addDays(todayJakarta(), -1)
+}
+
+function providerLabel(platform: string | null | undefined): string {
+  return PROVIDER_OPTIONS.find((item) => item.id === platform)?.label ?? platform ?? '-'
+}
+
+function percentRatio(value: string | null | undefined): string {
+  if (value === null || value === undefined) return '-'
+  return `${(num(value) * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`
+}
+
+function planStatusLabel(status: string): { label: string; tone: 'green' | 'sky' | 'red' | 'slate' } {
+  switch (status) {
+    case 'at_or_above_plan':
+      return { label: 'Sesuai/di atas skenario rencana', tone: 'green' }
+    case 'above_threshold_below_plan':
+      return { label: 'Lolos ambang, di bawah skenario Rp97', tone: 'sky' }
+    case 'held_zone':
+      return { label: 'Zona tahan Rp50–59', tone: 'sky' }
+    case 'below_reject_threshold':
+      return { label: 'Di bawah ambang tolak', tone: 'red' }
+    case 'awaiting_report':
+      return { label: 'Menunggu laporan penyedia', tone: 'slate' }
+    case 'revenue_without_candidate':
+      return { label: 'Ada pendapatan, belum ada kandidat', tone: 'slate' }
+    default:
+      return { label: 'Belum ada data', tone: 'slate' }
+  }
 }
 
 function formatDay(value: string | null | undefined): string {
@@ -128,7 +172,7 @@ export function ReconciliationSection({
   const [busy, setBusy] = useState('')
 
   const [reportForm, setReportForm] = useState({
-    platform: '',
+    platform: 'monetag',
     report_date: yesterdayJakarta(),
     placement: '',
     impressions: '',
@@ -139,12 +183,32 @@ export function ReconciliationSection({
     notes: '',
   })
   const [csv, setCsv] = useState('')
-  const [credentialForm, setCredentialForm] = useState({ platform: '', api_key: '' })
+  const [credentialForm, setCredentialForm] = useState({ platform: 'adsterra', api_key: '' })
+  const [financeRange, setFinanceRange] = useState(() => {
+    const end = todayJakarta()
+    return { start: addDays(end, -29), end }
+  })
+  const [payoutForm, setPayoutForm] = useState({
+    platform: 'monetag',
+    received_date: todayJakarta(),
+    currency: 'USD',
+    amount: '',
+    exchange_rate_idr: '',
+    method: '',
+    period_start: '',
+    period_end: '',
+    notes: '',
+  })
+  const [editingPayoutId, setEditingPayoutId] = useState<string | number | null>(null)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (range = financeRange) => {
     setLoading(true)
     try {
-      const response = await api<ReconciliationData>('/api/admin/reconciliation')
+      const query = new URLSearchParams({
+        finance_start: range.start,
+        finance_end: range.end,
+      })
+      const response = await api<ReconciliationData>(`/api/admin/reconciliation?${query.toString()}`)
       setData(response.data ?? {})
     } catch (err) {
       notify(errMsg(err, 'Data rekonsiliasi gagal dimuat.'), true)
@@ -152,7 +216,7 @@ export function ReconciliationSection({
     } finally {
       setLoading(false)
     }
-  }, [notify])
+  }, [financeRange, notify])
 
   useEffect(() => {
     void load()
@@ -168,13 +232,15 @@ export function ReconciliationSection({
   const reports = useMemo(() => data?.reports ?? [], [data])
   const reconciliations = useMemo(() => data?.reconciliations ?? [], [data])
   const credentials = useMemo(() => data?.credentials ?? [], [data])
-  const csvColumns = data?.csv_columns?.length ? data.csv_columns : DEFAULT_CSV_COLUMNS
-  const csvTemplate = `${csvColumns.join(',')}\nAdsterra,${yesterdayJakarta()},,12000,340,USD,1.85,16000,Contoh baris — hapus sebelum impor`
+  const csvColumns = data?.csv_template?.columns?.length
+    ? data.csv_template.columns
+    : data?.csv_columns?.length
+      ? data.csv_columns
+      : DEFAULT_CSV_COLUMNS
+  const csvTemplate = `${csvColumns.join(',')}\n${data?.csv_template?.example ?? `monetag,${yesterdayJakarta()},flow_total,12000,340,USD,1.85,16000,Contoh Monetag — hapus sebelum impor`}`
 
-  const platformSuggestions = useMemo(() => {
-    const fromCredentials = credentials.map((item) => item.platform).filter(Boolean)
-    return Array.from(new Set([...fromCredentials, ...PLATFORM_SUGGESTIONS]))
-  }, [credentials])
+  const payouts = useMemo(() => data?.payouts ?? [], [data])
+  const finance = data?.finance
 
   async function run(key: string, action: () => Promise<void>, success: string, fallback: string) {
     setBusy(key)
@@ -310,6 +376,97 @@ export function ReconciliationSection({
     )
   }
 
+  function applyFinancePreset(days: number) {
+    const end = todayJakarta()
+    const range = { start: addDays(end, -(days - 1)), end }
+    setFinanceRange(range)
+    void load(range)
+  }
+
+  function resetPayoutForm() {
+    setEditingPayoutId(null)
+    setPayoutForm({
+      platform: 'monetag',
+      received_date: todayJakarta(),
+      currency: 'USD',
+      amount: '',
+      exchange_rate_idr: '',
+      method: '',
+      period_start: '',
+      period_end: '',
+      notes: '',
+    })
+  }
+
+  async function submitPayout(event: FormEvent) {
+    event.preventDefault()
+    const editing = editingPayoutId !== null
+    await run(
+      editing ? `payout-update-${editingPayoutId}` : 'payout-create',
+      async () => {
+        await api(
+          editing
+            ? `/api/admin/reconciliation/payouts/${editingPayoutId}`
+            : '/api/admin/reconciliation/payouts',
+          {
+            method: editing ? 'PATCH' : 'POST',
+            body: jsonBody({
+              platform: payoutForm.platform,
+              received_date: payoutForm.received_date,
+              currency: payoutForm.currency.trim().toUpperCase() || 'IDR',
+              amount: Number(payoutForm.amount || 0),
+              exchange_rate_idr: payoutForm.exchange_rate_idr
+                ? Number(payoutForm.exchange_rate_idr)
+                : null,
+              method: payoutForm.method.trim() || null,
+              period_start: payoutForm.period_start || null,
+              period_end: payoutForm.period_end || null,
+              notes: payoutForm.notes.trim() || null,
+            }),
+          },
+        )
+        resetPayoutForm()
+      },
+      editing
+        ? 'Catatan payout penyedia diperbarui.'
+        : 'Payout penyedia yang sudah diterima tercatat.',
+      'Catatan payout gagal disimpan.',
+    )
+  }
+
+  function editPayout(payout: ProviderPayout) {
+    setEditingPayoutId(payout.id)
+    setPayoutForm({
+      platform: payout.platform,
+      received_date: payout.received_date ?? todayJakarta(),
+      currency: payout.currency ?? 'IDR',
+      amount: payout.amount === null || payout.amount === undefined ? '' : String(payout.amount),
+      exchange_rate_idr:
+        payout.exchange_rate_idr === null || payout.exchange_rate_idr === undefined
+          ? ''
+          : String(payout.exchange_rate_idr),
+      method: payout.method ?? '',
+      period_start: payout.period_start ?? '',
+      period_end: payout.period_end ?? '',
+      notes: payout.notes ?? '',
+    })
+  }
+
+  function deletePayout(payout: ProviderPayout) {
+    if (!window.confirm(`Hapus catatan payout ${providerLabel(payout.platform)} ${formatIdr(num(payout.amount_idr))}? Total kas diterima akan berkurang.`)) {
+      return
+    }
+    void run(
+      `payout-delete-${payout.id}`,
+      async () => {
+        await api(`/api/admin/reconciliation/payouts/${payout.id}`, { method: 'DELETE' })
+        if (editingPayoutId === payout.id) resetPayoutForm()
+      },
+      'Catatan payout penyedia dihapus.',
+      'Catatan payout gagal dihapus.',
+    )
+  }
+
   function thresholdResult(period: ReconciliationPeriod): { label: string; tone: 'green' | 'sky' | 'red' | 'slate' } {
     const status = normStatus(period.status)
     if (PROCESSED_STATUSES.includes(status)) return { label: 'Lolos — sudah dikreditkan', tone: 'green' }
@@ -329,7 +486,7 @@ export function ReconciliationSection({
   if (loading && !data) return <Loading label="Memuat rekonsiliasi..." />
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       <Card className="border-cyan-200 bg-cyan-50 dark:border-cyan-400/20 dark:bg-cyan-400/10">
         <div className="flex items-start gap-3">
           <Scale className="mt-1 h-6 w-6 shrink-0 text-cyan-700 dark:text-cyan-300" />
@@ -386,6 +543,17 @@ export function ReconciliationSection({
         />
       </div>
 
+      {finance && (
+        <FinanceDashboard
+          finance={finance}
+          range={financeRange}
+          loading={loading}
+          onRangeChange={setFinanceRange}
+          onApply={() => void load(financeRange)}
+          onPreset={applyFinancePreset}
+        />
+      )}
+
       <Card>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -406,7 +574,7 @@ export function ReconciliationSection({
             description="Periode muncul setelah ada klik kandidat atau laporan pendapatan provider. Input laporan H+1 lewat form manual atau impor CSV di bawah."
           />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="max-w-full overflow-x-auto">
             <table className="w-full min-w-[980px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400 dark:border-white/10">
@@ -503,26 +671,31 @@ export function ReconciliationSection({
             Salin angka agregat dari dashboard jaringan iklan untuk satu tanggal. Pendapatan dikonversi ke rupiah
             dengan kurs yang Anda isi.
           </p>
-          <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={submitReport}>
+          <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={submitReport} autoComplete="off">
             <div>
-              <label className={labelClass} htmlFor="recon-platform">Platform</label>
-              <input
+              <label className={labelClass} htmlFor="recon-platform">Penyedia iklan</label>
+              <select
                 id="recon-platform"
+                name="dinozlink-report-provider"
+                autoComplete="off"
                 className={inputClass}
-                list="recon-platform-suggestions"
                 required
                 value={reportForm.platform}
                 onChange={(e) => setReportForm({ ...reportForm, platform: e.target.value })}
-                placeholder="mis. Adsterra"
-              />
-              <datalist id="recon-platform-suggestions">
-                {platformSuggestions.map((platform) => <option key={platform} value={platform} />)}
-              </datalist>
+              >
+                {PROVIDER_OPTIONS.map((provider) => (
+                  <option key={provider.id} value={provider.id}>
+                    {provider.label} — {provider.reportingLabel}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className={labelClass} htmlFor="recon-report-date">Tanggal laporan</label>
               <input
                 id="recon-report-date"
+                name="dinozlink-recon-report-date"
+                autoComplete="off"
                 className={inputClass}
                 type="date"
                 required
@@ -534,6 +707,8 @@ export function ReconciliationSection({
               <label className={labelClass} htmlFor="recon-placement">Placement</label>
               <select
                 id="recon-placement"
+                name="dinozlink-recon-placement"
+                autoComplete="off"
                 className={inputClass}
                 value={reportForm.placement}
                 onChange={(e) => setReportForm({ ...reportForm, placement: e.target.value })}
@@ -547,6 +722,8 @@ export function ReconciliationSection({
               <label className={labelClass} htmlFor="recon-currency">Mata uang</label>
               <input
                 id="recon-currency"
+                name="dinozlink-recon-currency"
+                autoComplete="off"
                 className={inputClass}
                 list="recon-currency-suggestions"
                 required
@@ -564,6 +741,8 @@ export function ReconciliationSection({
               <label className={labelClass} htmlFor="recon-impressions">Impresi (provider)</label>
               <input
                 id="recon-impressions"
+                name="dinozlink-recon-impressions"
+                autoComplete="off"
                 className={inputClass}
                 type="number"
                 min="0"
@@ -577,6 +756,8 @@ export function ReconciliationSection({
               <label className={labelClass} htmlFor="recon-provider-clicks">Klik (provider)</label>
               <input
                 id="recon-provider-clicks"
+                name="dinozlink-recon-provider-clicks"
+                autoComplete="off"
                 className={inputClass}
                 type="number"
                 min="0"
@@ -590,6 +771,8 @@ export function ReconciliationSection({
               <label className={labelClass} htmlFor="recon-revenue">Pendapatan ({reportForm.currency || 'mata uang'})</label>
               <input
                 id="recon-revenue"
+                name="dinozlink-recon-revenue"
+                autoComplete="off"
                 className={inputClass}
                 type="number"
                 min="0"
@@ -604,6 +787,8 @@ export function ReconciliationSection({
               <label className={labelClass} htmlFor="recon-rate">Kurs ke IDR</label>
               <input
                 id="recon-rate"
+                name="dinozlink-recon-rate"
+                autoComplete="off"
                 className={inputClass}
                 type="number"
                 min="0"
@@ -618,11 +803,13 @@ export function ReconciliationSection({
               <label className={labelClass} htmlFor="recon-notes">Catatan (opsional)</label>
               <textarea
                 id="recon-notes"
+                name="dinozlink-recon-notes"
+                autoComplete="off"
                 className={inputClass}
                 rows={2}
                 value={reportForm.notes}
                 onChange={(e) => setReportForm({ ...reportForm, notes: e.target.value })}
-                placeholder="mis. Angka final dari dashboard Adsterra, sudah termasuk penyesuaian invalid traffic"
+                placeholder="mis. Angka final dari dashboard penyedia, sudah termasuk penyesuaian invalid traffic"
               />
             </div>
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-white/10 dark:bg-white/5 sm:col-span-2">
@@ -687,7 +874,7 @@ export function ReconciliationSection({
         {reports.length === 0 ? (
           <EmptyState title="Belum ada laporan" description="Input laporan pertama lewat form manual atau impor CSV di atas." />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="max-w-full overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400 dark:border-white/10">
@@ -710,6 +897,230 @@ export function ReconciliationSection({
             </table>
           </div>
         )}
+      </Card>
+
+      <Card>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-black text-slate-950 dark:text-white">
+              Payout penyedia yang sudah diterima
+            </h2>
+            <p className="mt-1 max-w-4xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+              Catat hanya uang yang benar-benar sudah cair ke PayPal, bank, atau metode lain. Ini yang dibandingkan
+              dengan kewajiban member untuk melihat kebutuhan modal talangan. Pendapatan yang baru dilaporkan tetapi
+              masih ditahan penyedia jangan dicatat di sini.
+            </p>
+          </div>
+          {editingPayoutId !== null && (
+            <button className={secondaryButtonClass} onClick={resetPayoutForm} disabled={busy !== ''}>
+              Batal edit
+            </button>
+          )}
+        </div>
+
+        <form className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" onSubmit={submitPayout} autoComplete="off">
+          <div>
+            <label className={labelClass} htmlFor="payout-platform">Penyedia iklan</label>
+            <select
+              id="payout-platform"
+              name="dinozlink-payout-provider"
+              autoComplete="off"
+              className={inputClass}
+              required
+              value={payoutForm.platform}
+              onChange={(e) => setPayoutForm({ ...payoutForm, platform: e.target.value })}
+            >
+              {PROVIDER_OPTIONS.map((provider) => (
+                <option key={provider.id} value={provider.id}>{provider.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="payout-received-date">Tanggal diterima</label>
+            <input
+              id="payout-received-date"
+              name="dinozlink-payout-received-date"
+              autoComplete="off"
+              className={inputClass}
+              type="date"
+              required
+              value={payoutForm.received_date}
+              onChange={(e) => setPayoutForm({ ...payoutForm, received_date: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="payout-currency">Mata uang</label>
+            <input
+              id="payout-currency"
+              name="dinozlink-payout-currency"
+              autoComplete="off"
+              className={inputClass}
+              list="payout-currency-suggestions"
+              required
+              maxLength={3}
+              value={payoutForm.currency}
+              onChange={(e) => setPayoutForm({ ...payoutForm, currency: e.target.value.toUpperCase() })}
+            />
+            <datalist id="payout-currency-suggestions">
+              <option value="IDR" />
+              <option value="USD" />
+              <option value="EUR" />
+            </datalist>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="payout-amount">Jumlah diterima ({payoutForm.currency || 'mata uang'})</label>
+            <input
+              id="payout-amount"
+              name="dinozlink-payout-amount"
+              autoComplete="off"
+              className={inputClass}
+              type="number"
+              min="0"
+              step="any"
+              required
+              value={payoutForm.amount}
+              onChange={(e) => setPayoutForm({ ...payoutForm, amount: e.target.value })}
+              placeholder="mis. 25.50"
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="payout-rate">Kurs ke IDR</label>
+            <input
+              id="payout-rate"
+              name="dinozlink-payout-rate"
+              autoComplete="off"
+              className={inputClass}
+              type="number"
+              min="0"
+              step="any"
+              required={payoutForm.currency !== 'IDR'}
+              value={payoutForm.exchange_rate_idr}
+              onChange={(e) => setPayoutForm({ ...payoutForm, exchange_rate_idr: e.target.value })}
+              placeholder={payoutForm.currency === 'IDR' ? '1' : 'mis. 16000'}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="payout-method">Metode terima</label>
+            <input
+              id="payout-method"
+              name="dinozlink-payout-method"
+              autoComplete="off"
+              className={inputClass}
+              value={payoutForm.method}
+              onChange={(e) => setPayoutForm({ ...payoutForm, method: e.target.value })}
+              placeholder="mis. PayPal / bank lokal"
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="payout-period-start">Periode pendapatan dari</label>
+            <input
+              id="payout-period-start"
+              name="dinozlink-payout-period-start"
+              autoComplete="off"
+              className={inputClass}
+              type="date"
+              value={payoutForm.period_start}
+              onChange={(e) => setPayoutForm({ ...payoutForm, period_start: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="payout-period-end">Periode pendapatan sampai</label>
+            <input
+              id="payout-period-end"
+              name="dinozlink-payout-period-end"
+              autoComplete="off"
+              className={inputClass}
+              type="date"
+              value={payoutForm.period_end}
+              onChange={(e) => setPayoutForm({ ...payoutForm, period_end: e.target.value })}
+            />
+          </div>
+          <div className="sm:col-span-2 xl:col-span-3">
+            <label className={labelClass} htmlFor="payout-notes">Catatan (opsional)</label>
+            <textarea
+              id="payout-notes"
+              name="dinozlink-payout-notes"
+              autoComplete="off"
+              className={inputClass}
+              rows={2}
+              value={payoutForm.notes}
+              onChange={(e) => setPayoutForm({ ...payoutForm, notes: e.target.value })}
+              placeholder="mis. Payout Monetag Desember, sudah masuk PayPal"
+            />
+          </div>
+          <div className="flex items-end">
+            <button className={primaryButtonClass} disabled={busy !== ''}>
+              <Wallet className="h-4 w-4" />
+              {busy.startsWith('payout-')
+                ? 'Menyimpan...'
+                : editingPayoutId !== null
+                  ? 'Simpan koreksi payout'
+                  : 'Catat payout diterima'}
+            </button>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-white/10 dark:bg-white/5 sm:col-span-2 xl:col-span-4">
+            Kas yang akan tercatat: <strong>{formatIdr(num(payoutForm.amount) * num(payoutForm.exchange_rate_idr, 1))}</strong>
+            <span className="text-slate-500 dark:text-slate-400">
+              {' '}({payoutForm.amount || '0'} {payoutForm.currency || ''} × kurs {payoutForm.exchange_rate_idr || '1'})
+            </span>
+          </div>
+        </form>
+
+        <div className="mt-6">
+          <h3 className="mb-3 font-black text-slate-950 dark:text-white">Riwayat payout diterima</h3>
+          {payouts.length === 0 ? (
+            <EmptyState
+              title="Belum ada payout diterima"
+              description="Setelah uang Monetag, HilltopAds, atau Adsterra benar-benar cair, catat di form di atas agar rasio cakupan kas bisa dihitung."
+            />
+          ) : (
+            <div className="max-w-full overflow-x-auto">
+              <table className="w-full min-w-[980px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400 dark:border-white/10">
+                    <th className="py-3 pr-4">Tanggal terima</th>
+                    <th className="py-3 pr-4">Penyedia</th>
+                    <th className="py-3 pr-4">Jumlah asal</th>
+                    <th className="py-3 pr-4">Kurs IDR</th>
+                    <th className="py-3 pr-4">Kas IDR</th>
+                    <th className="py-3 pr-4">Metode</th>
+                    <th className="py-3 pr-4">Periode dicakup</th>
+                    <th className="py-3 pr-4">Catatan</th>
+                    <th className="py-3">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-white/10">
+                  {payouts.map((payout) => (
+                    <tr key={payout.id} className="align-top">
+                      <td className="py-4 pr-4 font-black text-slate-950 dark:text-white">{formatDay(payout.received_date)}</td>
+                      <td className="py-4 pr-4">{payout.label ?? providerLabel(payout.platform)}</td>
+                      <td className="py-4 pr-4">{num(payout.amount).toLocaleString('id-ID')} {payout.currency ?? ''}</td>
+                      <td className="py-4 pr-4">{formatNumber(num(payout.exchange_rate_idr))}</td>
+                      <td className="py-4 pr-4 font-bold">{formatIdr(num(payout.amount_idr))}</td>
+                      <td className="py-4 pr-4">{payout.method ?? '-'}</td>
+                      <td className="py-4 pr-4">
+                        {payout.period_start || payout.period_end
+                          ? `${formatDay(payout.period_start)} – ${formatDay(payout.period_end)}`
+                          : '-'}
+                      </td>
+                      <td className="py-4 pr-4 text-slate-500 dark:text-slate-400">{payout.notes ?? '-'}</td>
+                      <td className="py-4">
+                        <div className="flex flex-wrap gap-2">
+                          <button className={secondaryButtonClass} disabled={busy !== ''} onClick={() => editPayout(payout)}>
+                            <Pencil className="h-4 w-4" /> Edit
+                          </button>
+                          <button className={dangerButtonClass} disabled={busy !== ''} onClick={() => deletePayout(payout)}>
+                            <Trash2 className="h-4 w-4" /> Hapus
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </Card>
 
       <div className="grid gap-5 xl:grid-cols-2">
@@ -772,9 +1183,9 @@ export function ReconciliationSection({
               <p className="mt-1 flex items-start gap-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
                 <Info className="mt-1 h-4 w-4 shrink-0" />
                 <span>
-                  Status: <strong>API belum terhubung</strong>. Kunci yang disimpan belum dipakai menarik laporan
-                  otomatis — laporan tetap diinput manual atau CSV sampai integrasi API provider selesai. Kunci tidak
-                  pernah ditampilkan kembali di halaman ini.
+                  <strong>Monetag: Manual/CSV.</strong> HilltopAds dan Adsterra: <strong>API belum terhubung</strong>.
+                  Kunci yang disimpan belum dipakai menarik laporan otomatis — laporan tetap diinput manual atau CSV
+                  sampai integrasi API selesai. Kunci tidak pernah ditampilkan kembali di halaman ini.
                 </span>
               </p>
             </div>
@@ -788,26 +1199,33 @@ export function ReconciliationSection({
             </div>
           )}
 
-          <form className="mt-5 grid gap-4" onSubmit={submitCredential}>
+          <form className="mt-5 grid gap-4" onSubmit={submitCredential} autoComplete="off">
             <div>
-              <label className={labelClass} htmlFor="recon-cred-platform">Platform</label>
-              <input
+              <label className={labelClass} htmlFor="recon-cred-platform">Penyedia untuk kunci API</label>
+              <select
                 id="recon-cred-platform"
+                name="dinozlink-credential-provider"
+                autoComplete="off"
                 className={inputClass}
-                list="recon-platform-suggestions"
                 required
                 value={credentialForm.platform}
                 onChange={(e) => setCredentialForm({ ...credentialForm, platform: e.target.value })}
-                placeholder="mis. Adsterra"
-              />
+              >
+                <option value="hilltopads">HilltopAds — API belum terhubung</option>
+                <option value="adsterra">Adsterra — API belum terhubung</option>
+              </select>
+              <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                Monetag tidak memakai form kunci ini; laporannya diinput lewat form manual atau CSV.
+              </p>
             </div>
             <div>
               <label className={labelClass} htmlFor="recon-cred-key">Kunci API</label>
               <input
                 id="recon-cred-key"
+                name="dinozlink-provider-api-key"
                 className={inputClass}
                 type="password"
-                autoComplete="off"
+                autoComplete="new-password"
                 required
                 value={credentialForm.api_key}
                 onChange={(e) => setCredentialForm({ ...credentialForm, api_key: e.target.value })}
@@ -826,6 +1244,252 @@ export function ReconciliationSection({
   )
 }
 
+function FinanceDashboard({
+  finance,
+  range,
+  loading,
+  onRangeChange,
+  onApply,
+  onPreset,
+}: {
+  finance: FinanceOverview
+  range: { start: string; end: string }
+  loading: boolean
+  onRangeChange: (range: { start: string; end: string }) => void
+  onApply: () => void
+  onPreset: (days: number) => void
+}) {
+  const plan = planStatusLabel(finance.revenue.plan_status)
+  const hasAnyData =
+    finance.traffic.raw_visits > 0 ||
+    finance.traffic.candidate_clicks > 0 ||
+    num(finance.revenue.reported_total_idr) > 0 ||
+    num(finance.provider_cash.payout_received_range_idr) > 0
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <Wallet className="h-6 w-6 text-cyan-700 dark:text-cyan-300" />
+            <h2 className="text-lg font-black text-slate-950 dark:text-white">
+              Total keuangan & kesesuaian trafik
+            </h2>
+          </div>
+          <p className="mt-1 max-w-4xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+            Tempat menotal trafik, pendapatan yang <strong>dilaporkan</strong> penyedia, payout yang{' '}
+            <strong>benar-benar sudah diterima</strong>, kewajiban ke member, dan margin pemilik.
+            Pendapatan laporan belum tentu cair; kas hanya bertambah setelah payout penyedia kamu catat di bawah.
+          </p>
+        </div>
+        <Badge tone={plan.tone}>{plan.label}</Badge>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-end gap-3">
+        <button className={secondaryButtonClass} onClick={() => onPreset(7)} disabled={loading}>
+          7 hari
+        </button>
+        <button className={secondaryButtonClass} onClick={() => onPreset(30)} disabled={loading}>
+          30 hari
+        </button>
+        <div>
+          <label className={labelClass} htmlFor="finance-start">Dari tanggal</label>
+          <input
+            id="finance-start"
+            name="dinozlink-finance-start"
+            autoComplete="off"
+            className={inputClass}
+            type="date"
+            value={range.start}
+            onChange={(e) => onRangeChange({ ...range, start: e.target.value })}
+          />
+        </div>
+        <div>
+          <label className={labelClass} htmlFor="finance-end">Sampai tanggal</label>
+          <input
+            id="finance-end"
+            name="dinozlink-finance-end"
+            autoComplete="off"
+            className={inputClass}
+            type="date"
+            value={range.end}
+            onChange={(e) => onRangeChange({ ...range, end: e.target.value })}
+          />
+        </div>
+        <button className={primaryButtonClass} onClick={onApply} disabled={loading || !range.start || !range.end}>
+          {loading ? 'Memuat...' : 'Terapkan rentang'}
+        </button>
+      </div>
+
+      {!hasAnyData && (
+        <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+          Belum ada trafik, laporan pendapatan, atau payout pada rentang ini. Semua angka tampil 0 dari data nyata;
+          dashboard akan terisi setelah shortlink diklik, laporan Monetag/HilltopAds/Adsterra diinput, dan payout
+          yang cair dicatat.
+        </div>
+      )}
+
+      {finance.warnings.length > 0 && (
+        <div className="mt-5 grid gap-3">
+          {finance.warnings.map((warning) => (
+            <div
+              key={warning.code}
+              className={
+                warning.level === 'danger'
+                  ? 'rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-100'
+                  : warning.level === 'warning'
+                    ? 'rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100'
+                    : 'rounded-2xl border border-cyan-200 bg-cyan-50 p-4 text-sm leading-6 text-cyan-900 dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-cyan-100'
+              }
+            >
+              <strong>{warning.level === 'danger' ? 'Perlu perhatian: ' : 'Catatan kas: '}</strong>
+              {warning.message}
+              {num(warning.amount_idr) > 0 && (
+                <> Selisih saat ini <strong>{formatIdr(num(warning.amount_idr))}</strong>.</>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Raw visit" value={formatNumber(finance.traffic.raw_visits)} hint="Pembukaan shortlink pada rentang ini." icon={<ClipboardList className="h-5 w-5" />} />
+        <StatCard label="Klik kandidat" value={formatNumber(finance.traffic.candidate_clicks)} hint={`${percentRatio(finance.traffic.candidate_ratio)} dari raw visit menyelesaikan alur.`} icon={<Hourglass className="h-5 w-5" />} />
+        <StatCard label="Klik terverifikasi" value={formatNumber(finance.traffic.verified_clicks)} hint={`${percentRatio(finance.traffic.verified_ratio)} dari kandidat lolos validasi.`} icon={<CheckCircle2 className="h-5 w-5" />} />
+        <StatCard label="Ditolak / invalid" value={`${formatNumber(finance.traffic.rejected_clicks)} / ${formatNumber(finance.traffic.invalid_clicks)}`} hint={`${formatNumber(finance.traffic.awaiting_clicks)} kandidat masih menunggu laporan.`} icon={<Ban className="h-5 w-5" />} />
+        <StatCard label="Impresi penyedia" value={formatNumber(finance.traffic.provider_impressions)} hint={`${formatNumber(finance.traffic.provider_clicks)} klik menurut laporan penyedia.`} icon={<ClipboardList className="h-5 w-5" />} />
+        <StatCard label="Pendapatan dilaporkan" value={formatIdr(num(finance.revenue.reported_total_idr))} hint={`Pool klik ${formatIdr(num(finance.revenue.reported_pool_idr))}; landing ${formatIdr(num(finance.revenue.reported_landing_idr))}.`} icon={<Calculator className="h-5 w-5" />} />
+        <StatCard label="Rata-rata / kandidat" value={formatIdr(num(finance.revenue.per_candidate_click_idr))} hint={`Ambang lolos ${formatIdr(num(finance.revenue.valid_threshold_idr))}; skenario rencana ${formatIdr(num(finance.revenue.plan_scenario_per_click_idr))}.`} icon={<Scale className="h-5 w-5" />} />
+        <StatCard label="Rata-rata / terverifikasi" value={formatIdr(num(finance.revenue.per_verified_click_idr))} hint="Pendapatan pool dibagi klik yang sudah terverifikasi." icon={<Scale className="h-5 w-5" />} />
+      </div>
+
+      <div className="mt-6 grid gap-5 xl:grid-cols-3">
+        <div className="rounded-3xl border border-slate-200 p-5 dark:border-white/10">
+          <h3 className="font-black text-slate-950 dark:text-white">Kewajiban ke member</h3>
+          <dl className="mt-4 grid gap-3 text-sm">
+            <FinanceRow label="Earning pending" value={finance.member_obligation.earning_pending_idr} />
+            <FinanceRow label="Saldo tersedia/terkonfirmasi" value={finance.member_obligation.available_confirmed_idr} />
+            <FinanceRow label="Saldo tereservasi" value={finance.member_obligation.reserved_idr} />
+            <FinanceRow label="Withdrawal menunggu" value={finance.member_obligation.withdrawal_waiting_idr} />
+            <FinanceRow label="Sudah dibayar pada rentang" value={finance.member_obligation.paid_in_range_idr} />
+            <FinanceRow label="Total kewajiban saat ini" value={finance.member_obligation.total_obligation_idr} strong />
+          </dl>
+          <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">{finance.member_obligation.note}</p>
+        </div>
+
+        <div className="rounded-3xl border border-slate-200 p-5 dark:border-white/10">
+          <h3 className="font-black text-slate-950 dark:text-white">Kas penyedia</h3>
+          <dl className="mt-4 grid gap-3 text-sm">
+            <FinanceRow label="Dilaporkan sepanjang waktu" value={finance.revenue.reported_all_time_idr} />
+            <FinanceRow label="Payout diterima pada rentang" value={finance.provider_cash.payout_received_range_idr} />
+            <FinanceRow label="Payout diterima sepanjang waktu" value={finance.provider_cash.payout_received_all_time_idr} />
+            <FinanceRow label="Dilaporkan belum cair" value={finance.provider_cash.unpaid_reported_all_time_idr} />
+            <FinanceRow label="Margin kas pada rentang" value={finance.provider_cash.cash_margin_range_idr} />
+            <FinanceRow label="Kekurangan kas/talangan" value={finance.provider_cash.cash_shortfall_idr} strong />
+          </dl>
+          <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">
+            Rasio cakupan kas: <strong>{percentRatio(finance.provider_cash.cash_coverage_ratio)}</strong> dari
+            kewajiban saat ini + withdrawal yang sudah dibayar sepanjang waktu.
+          </p>
+        </div>
+
+        <div className="rounded-3xl border border-slate-200 p-5 dark:border-white/10">
+          <h3 className="font-black text-slate-950 dark:text-white">Margin pemilik</h3>
+          <dl className="mt-4 grid gap-3 text-sm">
+            <FinanceRow label="Pendapatan pool dilaporkan" value={finance.revenue.reported_pool_idr} />
+            <FinanceRow label="Earning member dikreditkan" value={finance.revenue.member_earning_credited_idr} />
+            <FinanceRow label="Margin dari laporan" value={finance.revenue.owner_margin_reported_idr} strong />
+            <FinanceRow label="Margin / klik terverifikasi" value={finance.revenue.owner_margin_per_verified_click_idr} />
+            <FinanceRow label="Payout diterima - WD dibayar" value={finance.provider_cash.cash_margin_range_idr} />
+          </dl>
+          <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">
+            Margin laporan adalah rencana di atas kertas. Margin kas baru nyata setelah payout penyedia cair dan
+            withdrawal member dibayar.
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-6 overflow-x-auto">
+        <h3 className="mb-3 font-black text-slate-950 dark:text-white">Total per penyedia</h3>
+        <table className="w-full min-w-[900px] text-left text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400 dark:border-white/10">
+              <th className="py-3 pr-4">Penyedia</th>
+              <th className="py-3 pr-4">Cara laporan</th>
+              <th className="py-3 pr-4">Dilaporkan (rentang)</th>
+              <th className="py-3 pr-4">Payout diterima (rentang)</th>
+              <th className="py-3 pr-4">Dilaporkan sepanjang waktu</th>
+              <th className="py-3 pr-4">Sudah cair sepanjang waktu</th>
+              <th className="py-3">Belum cair</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-white/10">
+            {finance.providers.map((provider) => (
+              <tr key={provider.platform} className="align-top">
+                <td className="py-4 pr-4 font-black text-slate-950 dark:text-white">{provider.label}</td>
+                <td className="py-4 pr-4"><Badge tone="sky">{provider.reporting_label}</Badge></td>
+                <td className="py-4 pr-4 font-bold">{formatIdr(num(provider.reported_range_idr))}</td>
+                <td className="py-4 pr-4">{formatIdr(num(provider.payout_received_range_idr))}</td>
+                <td className="py-4 pr-4">{formatIdr(num(provider.reported_all_time_idr))}</td>
+                <td className="py-4 pr-4">{formatIdr(num(provider.payout_received_all_time_idr))}</td>
+                <td className="py-4 font-bold">{formatIdr(num(provider.unpaid_reported_all_time_idr))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-6 overflow-x-auto">
+        <h3 className="mb-3 font-black text-slate-950 dark:text-white">Ringkasan harian</h3>
+        <table className="w-full min-w-[980px] text-left text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400 dark:border-white/10">
+              <th className="py-3 pr-4">Tanggal</th>
+              <th className="py-3 pr-4">Raw</th>
+              <th className="py-3 pr-4">Kandidat</th>
+              <th className="py-3 pr-4">Terverifikasi</th>
+              <th className="py-3 pr-4">Pendapatan pool</th>
+              <th className="py-3 pr-4">Rata-rata/klik</th>
+              <th className="py-3 pr-4">Earning member</th>
+              <th className="py-3 pr-4">Margin</th>
+              <th className="py-3">Status ambang</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-white/10">
+            {finance.daily.map((row) => {
+              const status = planStatusLabel(row.threshold_status)
+              return (
+                <tr key={row.date} className="align-top">
+                  <td className="py-3 pr-4 font-black text-slate-950 dark:text-white">{formatDay(row.date)}</td>
+                  <td className="py-3 pr-4">{formatNumber(row.raw_visits)}</td>
+                  <td className="py-3 pr-4">{formatNumber(row.candidate_clicks)}</td>
+                  <td className="py-3 pr-4">{formatNumber(row.verified_clicks)}</td>
+                  <td className="py-3 pr-4 font-bold">{formatIdr(num(row.revenue_pool_idr))}</td>
+                  <td className="py-3 pr-4">{formatIdr(num(row.average_per_candidate_idr))}</td>
+                  <td className="py-3 pr-4">{formatIdr(num(row.member_earning_idr))}</td>
+                  <td className="py-3 pr-4 font-bold">{formatIdr(num(row.owner_margin_idr))}</td>
+                  <td className="py-3"><Badge tone={status.tone}>{status.label}</Badge></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}
+
+function FinanceRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+      <dd className={strong ? 'font-black text-slate-950 dark:text-white' : 'font-bold text-slate-800 dark:text-slate-100'}>
+        {formatIdr(num(value))}
+      </dd>
+    </div>
+  )
+}
+
 function ReportRow({ report }: { report: ProviderRevenueReport }) {
   const poolIdr = hasValue(report.revenue_idr)
     ? num(report.revenue_idr)
@@ -835,7 +1499,7 @@ function ReportRow({ report }: { report: ProviderRevenueReport }) {
   return (
     <tr className="align-top">
       <td className="py-4 pr-4 font-black text-slate-950 dark:text-white">{formatDay(report.report_date ?? report.date)}</td>
-      <td className="py-4 pr-4">{report.platform ?? '-'}</td>
+      <td className="py-4 pr-4">{providerLabel(report.platform)}</td>
       <td className="py-4 pr-4">{placementLabel(report.placement)}</td>
       <td className="py-4 pr-4">{formatNumber(num(report.impressions))}</td>
       <td className="py-4 pr-4">{formatNumber(num(report.provider_clicks))}</td>
@@ -854,12 +1518,16 @@ function CredentialRow({ credential }: { credential: ProviderCredential }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/5">
       <div>
-        <p className="font-black text-slate-950 dark:text-white">{credential.platform}</p>
+        <p className="font-black text-slate-950 dark:text-white">{credential.label ?? providerLabel(credential.platform)}</p>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          {hasKey ? 'Kunci API tersimpan (tidak ditampilkan).' : 'Belum ada kunci API tersimpan.'}
+          {credential.platform === 'monetag'
+            ? 'Laporan diinput manual atau impor CSV.'
+            : hasKey
+              ? 'Kunci API tersimpan (tidak ditampilkan).'
+              : 'Belum ada kunci API tersimpan.'}
         </p>
       </div>
-      <Badge tone="sky">API belum terhubung</Badge>
+      <Badge tone="sky">{credential.reporting_label ?? (credential.platform === 'monetag' ? 'Manual/CSV' : 'API belum terhubung')}</Badge>
     </div>
   )
 }

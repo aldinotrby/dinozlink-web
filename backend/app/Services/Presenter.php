@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\EarningRecord;
 use App\Models\HelpChannel;
 use App\Models\ProviderApiCredential;
+use App\Models\ProviderPayout;
 use App\Models\RevenueReconciliation;
 use App\Models\Shortlink;
 use App\Models\User;
@@ -293,16 +294,40 @@ class Presenter
     public static function providerCredential(string $platform, ?ProviderApiCredential $credential): array
     {
         $hasKey = $credential?->hasApiKey() ?? false;
+        $isMonetag = $platform === 'monetag';
 
         return [
             'id' => $credential?->public_id,
             'platform' => $platform,
-            'status' => 'api_not_connected',
-            'api_status' => 'api_not_connected',
+            'label' => ProviderApiCredential::LABELS[$platform] ?? ucfirst($platform),
+            'status' => $isMonetag ? 'manual_csv' : 'api_not_connected',
+            'api_status' => $isMonetag ? 'manual_csv' : 'api_not_connected',
+            'reporting_mode' => $isMonetag ? 'manual_csv' : 'api_not_connected',
+            'reporting_label' => $isMonetag ? 'Manual/CSV' : 'API belum terhubung',
             'has_api_key' => $hasKey,
             'api_key_masked' => $hasKey ? '********' : null,
             'last_checked_at' => $credential?->last_checked_at?->toIso8601String(),
             'updated_at' => $credential?->updated_at?->toIso8601String(),
+        ];
+    }
+
+    public static function providerPayout(ProviderPayout $payout): array
+    {
+        return [
+            'id' => $payout->public_id,
+            'platform' => $payout->platform,
+            'label' => ProviderApiCredential::LABELS[$payout->platform] ?? ucfirst($payout->platform),
+            'received_date' => $payout->received_date?->toDateString(),
+            'currency' => $payout->currency,
+            'amount' => self::money($payout->amount),
+            'exchange_rate_idr' => self::money($payout->exchange_rate_idr),
+            'amount_idr' => self::money($payout->amount_idr),
+            'method' => $payout->method,
+            'period_start' => $payout->period_start?->toDateString(),
+            'period_end' => $payout->period_end?->toDateString(),
+            'notes' => $payout->notes,
+            'created_at' => $payout->created_at?->toIso8601String(),
+            'updated_at' => $payout->updated_at?->toIso8601String(),
         ];
     }
 
