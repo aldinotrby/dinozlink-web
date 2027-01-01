@@ -401,6 +401,7 @@ class AdminController extends Controller
             'article_3_seconds' => ['sometimes', 'integer', 'min:0', 'max:300'],
             'final_countdown_seconds' => ['sometimes', 'integer', 'min:0', 'max:60'],
             'reconciliation_valid_threshold_idr' => ['sometimes', 'numeric', 'min:0', 'max:100000000'],
+            'reconciliation_partial_divisor_idr' => ['sometimes', 'numeric', 'min:0', 'max:100000000'],
             'publisher_revenue_share_percent' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'reconciliation_include_landing' => ['sometimes', 'boolean'],
             'scroll_required' => ['sometimes', 'boolean'],
