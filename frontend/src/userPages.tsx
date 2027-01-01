@@ -803,7 +803,7 @@ export function WithdrawalsPage({ user }: { user: User }) {
             <fieldset disabled={!user.email_verified} className="space-y-4 disabled:opacity-60">
             <div>
               <label className={labelClass} htmlFor="withdrawal-amount">Nominal (Rp)</label>
-              <input id="withdrawal-amount" className={inputClass} type="number" min="1" step="1" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="20000" />
+              <input id="withdrawal-amount" className={inputClass} type="number" min={data.wallet.minimum_withdrawal_idr} step="1" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="50000" />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
@@ -1106,7 +1106,7 @@ export function RulesPage() {
         'Memanipulasi saldo, ledger, atau celah sistem untuk menambah dana.',
       ],
       notes: [
-        'Withdrawal diproses manual oleh admin setelah pemeriksaan. Minimum penarikan dan biaya mengikuti ketentuan yang tampil di halaman Withdrawal.',
+        'Withdrawal diproses manual oleh admin setelah pemeriksaan. Minimum penarikan adalah Rp50.000; biaya dan ketentuan yang berlaku tampil di halaman Withdrawal.',
         'Saat pengajuan dibuat, dana direservasi agar tidak dapat ditarik dua kali. Pengajuan ditolak/gagal membuat dana kembali ke saldo tersedia.',
       ],
     },

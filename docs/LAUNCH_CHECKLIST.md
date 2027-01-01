@@ -90,7 +90,8 @@ rekonsiliasi terbukti menghasilkan pendapatan nyata.
       Adsterra; lengkapi KYC atas nama pemilik bila diminta.
 - [ ] **[UANG]** Siapkan modal awal membayar withdrawal member,
       karena jaringan membayar tertunda sedangkan member bisa meminta
-      WD lebih dulu; tetapkan minimum dan biaya WD di Panel Admin.
+      WD lebih dulu; minimum WD bawaan Rp50.000 dan biaya WD dapat
+      diubah di Panel Admin.
 - [ ] **[KODE]** Isi kanal Bantuan resmi (WhatsApp admin/grup/channel,
       email, Telegram) di Panel Admin → Bantuan dan aktifkan.
 - [ ] Uji satu withdrawal kecil ujung ke ujung: member terverifikasi
