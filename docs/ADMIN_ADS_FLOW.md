@@ -132,7 +132,8 @@ agar alur langsung bisa diuji.
 
 ## Pengaturan monetisasi
 
-Di **Panel Admin -> Pengaturan**: CPM publisher, minimum/biaya withdrawal,
+Di **Panel Admin -> Pengaturan**: CPM publisher, minimum withdrawal
+(bawaan **Rp50.000**, dapat diubah admin)/biaya withdrawal,
 jumlah tahap artikel, detik minimum per artikel, countdown halaman final,
 syarat scroll, iklan landing/final, dan jendela duplikat.
 

@@ -44,7 +44,7 @@ return [
         // Tarif member: Rp35 per klik valid hasil rekonsiliasi.
         // Kredit tetap dibatasi pendapatan provider dan ambang rekonsiliasi.
         'publisher_cpm_idr' => '35000',
-        'minimum_withdrawal_idr' => '20000',
+        'minimum_withdrawal_idr' => '50000',
         'withdrawal_fee_idr' => '0',
         'countdown_seconds' => '5',
         'duplicate_window_hours' => '24',
