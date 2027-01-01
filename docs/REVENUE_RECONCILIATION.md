@@ -161,3 +161,81 @@ terverifikasi. Bila nanti dibangun, hasil tarikan API harus masuk
 sebagai laporan `ad_revenue_reports` (source `api`) dengan fingerprint
 yang sama, sehingga rekonsiliasi, ambang, cap, dan reversal di atas
 tetap berlaku apa adanya.
+
+## Dashboard total keuangan dan kesesuaian trafik (v1.5.0)
+
+Panel Admin → Rekonsiliasi mempunyai dashboard total dengan filter
+7 hari, 30 hari, atau rentang tanggal custom. Tiga penyedia tampil
+semua: **Monetag** berstatus **Manual/CSV**, sedangkan **HilltopAds**
+dan **Adsterra** berstatus **API belum terhubung**. Form laporan
+manual memakai pilihan penyedia yang jelas, dan contoh CSV berisi
+baris Monetag, HilltopAds, dan Adsterra.
+
+Dashboard memisahkan tiga lapis angka:
+
+1. **Trafik** — raw visit, klik kandidat, klik terverifikasi
+   (`billable_event`; event pendamping `valid_click` tidak dihitung
+   dua kali), klik ditolak rekonsiliasi, klik invalid, kandidat yang
+   masih menunggu, impresi dan klik dari laporan penyedia, rasio
+   kandidat/raw, dan rasio terverifikasi/kandidat.
+2. **Pendapatan dilaporkan** — total laporan aktif, pool klik
+   (placement artikel/final/flow_total; landing hanya bila setting
+   mengizinkan), pendapatan landing, rata-rata per klik kandidat dan
+   per klik terverifikasi, status terhadap ambang lolos bawaan Rp60
+   dan skenario rencana Rp97/klik, earning member yang dikreditkan,
+   serta margin pemilik dari laporan dan per klik terverifikasi.
+3. **Kas nyata** — payout penyedia yang benar-benar sudah diterima,
+   pendapatan dilaporkan yang belum cair, kewajiban member, margin
+   kas, rasio cakupan kas, dan kekurangan kas/modal talangan.
+
+### Payout penyedia yang sudah diterima
+
+Uang penyedia biasanya tidak bisa langsung diambil pada hari yang
+sama; ada hold, minimum payout, dan jadwal pembayaran. Karena itu
+laporan pendapatan dan payout cair dicatat terpisah:
+
+- **Laporan pendapatan** (`ad_revenue_reports`) adalah angka agregat
+  yang dilaporkan penyedia untuk tanggal/placement tertentu. Angka
+  ini menentukan pool dan validasi klik, tetapi belum tentu sudah
+  menjadi kas pemilik.
+- **Payout diterima** (`provider_payouts`) dicatat admin hanya
+  setelah uang benar-benar masuk ke PayPal/bank/metode lain. Fieldnya:
+  penyedia, tanggal diterima, mata uang asal, jumlah, kurs ke IDR,
+  jumlah IDR hasil konversi, metode, periode pendapatan yang dicakup
+  (opsional), dan catatan. Catatan dapat diedit/dihapus dan semua
+  perubahan masuk audit log.
+
+Endpoint admin:
+
+- `GET /api/admin/reconciliation?finance_start=YYYY-MM-DD&finance_end=YYYY-MM-DD`
+  — data rekonsiliasi plus `finance`, `providers`, dan `payouts`.
+- `POST /api/admin/reconciliation/payouts` — catat payout diterima.
+- `PATCH /api/admin/reconciliation/payouts/{publicId}` — koreksi.
+- `DELETE /api/admin/reconciliation/payouts/{publicId}` — hapus.
+
+### Cara membaca total dan peringatan
+
+- **Total kewajiban member saat ini** = saldo pending + saldo
+  tersedia/terkonfirmasi + saldo tereservasi. Withdrawal menunggu
+  adalah bagian dari saldo tereservasi, jadi tidak ditambahkan lagi
+  agar tidak dobel hitung.
+- **Belum cair** = pendapatan dilaporkan sepanjang waktu dikurangi
+  payout yang sudah diterima sepanjang waktu, total dan per penyedia.
+- **Rasio cakupan kas** = payout diterima sepanjang waktu dibagi
+  (total kewajiban saat ini + withdrawal member yang sudah dibayar
+  sepanjang waktu). Di bawah 100% berarti kas penyedia yang cair
+  belum menutup uang yang sudah dibayar ke member plus kewajiban
+  yang masih harus dibayar; selisihnya adalah kebutuhan modal
+  talangan sampai payout berikutnya cair.
+- **Margin laporan** = pendapatan pool dilaporkan dikurangi earning
+  member yang dikreditkan pada rentang. Ini margin di atas kertas.
+- **Margin kas rentang** = payout diterima pada rentang dikurangi
+  withdrawal member yang dibayar pada rentang. Ini arus kas nyata
+  pada rentang tersebut.
+- Peringatan muncul bila kas belum menutup kewajiban, pendapatan
+  pool dilaporkan lebih kecil dari earning member yang dikreditkan,
+  ada kandidat tanpa laporan, atau rata-rata per kandidat masih di
+  bawah ambang lolos.
+- Tabel harian menampilkan tanggal, raw, kandidat, terverifikasi,
+  pendapatan pool, rata-rata/klik, earning member, margin, dan status
+  ambang. Data kosong tampil 0; dashboard tidak mengarang angka.

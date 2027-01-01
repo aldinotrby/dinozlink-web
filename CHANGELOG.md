@@ -4,6 +4,48 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.5.0] - 2027-01-01
+
+Dashboard total keuangan dan kesesuaian trafik.
+
+### Ditambah
+
+- Panel Admin → Rekonsiliasi menampilkan tiga penyedia secara jelas:
+  **Monetag (Manual/CSV)**, **HilltopAds (API belum terhubung)**, dan
+  **Adsterra (API belum terhubung)** pada form laporan, contoh CSV,
+  kartu status, dan total per penyedia.
+- Pencatatan **payout penyedia yang benar-benar sudah diterima**
+  (penyedia, tanggal terima, mata uang, jumlah, kurs, metode, periode
+  pendapatan yang dicakup, catatan), lengkap dengan edit, hapus, dan
+  audit log.
+- **Dashboard total keuangan & kesesuaian trafik** dengan filter
+  7 hari, 30 hari, atau rentang custom: raw visit, klik kandidat,
+  klik terverifikasi, ditolak/invalid, impresi dan klik laporan
+  penyedia, rasio kandidat/raw dan terverifikasi/kandidat.
+- Perbandingan rencana: rata-rata pendapatan pool per klik kandidat
+  terhadap ambang lolos Rp60 dan skenario rencana Rp97, pendapatan
+  per klik terverifikasi, margin pemilik dari laporan dan per klik
+  terverifikasi.
+- Total kewajiban member (earning pending, saldo tersedia, saldo
+  tereservasi, withdrawal menunggu, sudah dibayar), kas penyedia
+  (dilaporkan, payout diterima, belum cair), rasio cakupan kas, dan
+  peringatan bila kas yang cair belum menutup kewajiban sehingga
+  perlu modal talangan.
+- Tabel total per penyedia dan ringkasan harian tanggal, kandidat,
+  terverifikasi, pendapatan, rata-rata/klik, earning member, margin,
+  dan status ambang.
+- Form penyedia/kunci API tidak lagi memicu autofill email/password
+  browser.
+
+### Catatan upgrade
+
+Ada migration tabel `provider_payouts`. Jalankan
+`git pull origin main`, lalu di `backend` jalankan
+`php artisan migrate` (bukan `migrate:fresh`), kemudian restart
+backend dan frontend. Catat payout hanya setelah uang penyedia
+benar-benar cair; pendapatan yang baru dilaporkan tetap diinput
+sebagai laporan rekonsiliasi.
+
 ## [1.4.1] - 2027-01-01
 
 Preset landing menjadi satu iklan ringan.

@@ -7,7 +7,9 @@ use App\Models\AdRevenueReport;
 use App\Models\AuditLog;
 use App\Models\EarningRecord;
 use App\Models\ProviderApiCredential;
+use App\Models\ProviderPayout;
 use App\Models\RevenueReconciliation;
+use App\Services\FinanceOverviewService;
 use App\Services\Presenter;
 use App\Services\RevenueReconciliationService;
 use Illuminate\Http\JsonResponse;
@@ -17,8 +19,15 @@ use Illuminate\Validation\ValidationException;
 
 class AdminReconciliationController extends Controller
 {
-    public function index(RevenueReconciliationService $reconciliation): JsonResponse
-    {
+    public function index(
+        Request $request,
+        RevenueReconciliationService $reconciliation,
+        FinanceOverviewService $finance,
+    ): JsonResponse {
+        $range = $finance->resolveRange(
+            $request->query('finance_start'),
+            $request->query('finance_end'),
+        );
         $awaiting = EarningRecord::query()->where('status', 'awaiting_reconciliation');
         $rejected = EarningRecord::query()->where('status', 'reconciliation_rejected');
 
@@ -52,12 +61,23 @@ class AdminReconciliationController extends Controller
                 'credentials' => $platforms
                     ->map(fn (string $platform) => Presenter::providerCredential($platform, $credentials->get($platform)))
                     ->values(),
+                'finance' => $finance->overview($range['start'], $range['end']),
+                'providers' => collect(FinanceOverviewService::PROVIDERS)
+                    ->map(fn (string $platform): array => [
+                        'platform' => $platform,
+                        'label' => FinanceOverviewService::PROVIDER_LABELS[$platform],
+                        'reporting_mode' => $platform === 'monetag' ? 'manual_csv' : 'api_not_connected',
+                        'reporting_label' => $platform === 'monetag' ? 'Manual/CSV' : 'API belum terhubung',
+                    ])->values(),
+                'payouts' => ProviderPayout::query()
+                    ->orderByDesc('received_date')->latest('id')->limit(100)->get()
+                    ->map(fn (ProviderPayout $payout) => Presenter::providerPayout($payout))->values(),
                 'placements' => AdRevenueReport::PLACEMENTS,
                 'pool_placements' => AdRevenueReport::POOL_PLACEMENTS,
                 'csv_template' => [
                     'columns' => RevenueReconciliationService::CSV_COLUMNS,
                     'header' => implode(',', RevenueReconciliationService::CSV_COLUMNS),
-                    'example' => 'adsterra,2026-12-27,flow_total,10000,120,USD,4.50,16000,Contoh laporan agregat',
+                    'example' => "monetag,2026-12-27,flow_total,10000,120,USD,4.50,16000,Contoh Monetag\nhilltopads,2026-12-27,flow_total,9000,100,USD,3.75,16000,Contoh HilltopAds\nadsterra,2026-12-27,flow_total,11000,130,USD,5.25,16000,Contoh Adsterra",
                 ],
             ],
         ]);
@@ -189,6 +209,121 @@ class AdminReconciliationController extends Controller
             'data' => Presenter::revenueReconciliation($result),
             'message' => 'Rekonsiliasi dibalik; earning kembali menunggu rekonsiliasi.',
         ]);
+    }
+
+    public function storePayout(Request $request): JsonResponse
+    {
+        $data = $this->validatePayout($request);
+        $payout = ProviderPayout::query()->create([
+            ...$data,
+            'created_by' => $request->user()->id,
+            'updated_by' => $request->user()->id,
+        ]);
+        $this->audit($request, 'reconciliation.payout_created', $payout, null, $this->payoutAuditValues($payout));
+
+        return response()->json([
+            'success' => true,
+            'data' => Presenter::providerPayout($payout),
+            'message' => 'Payout penyedia yang sudah diterima tercatat.',
+        ], 201);
+    }
+
+    public function updatePayout(Request $request, string $publicId): JsonResponse
+    {
+        $payout = ProviderPayout::query()->where('public_id', $publicId)->firstOrFail();
+        $old = $this->payoutAuditValues($payout);
+        $data = $this->validatePayout($request);
+        $payout->forceFill([
+            ...$data,
+            'updated_by' => $request->user()->id,
+        ])->save();
+        $this->audit($request, 'reconciliation.payout_updated', $payout, $old, $this->payoutAuditValues($payout->fresh()));
+
+        return response()->json([
+            'success' => true,
+            'data' => Presenter::providerPayout($payout->fresh()),
+            'message' => 'Catatan payout penyedia diperbarui.',
+        ]);
+    }
+
+    public function destroyPayout(Request $request, string $publicId): JsonResponse
+    {
+        $payout = ProviderPayout::query()->where('public_id', $publicId)->firstOrFail();
+        $old = $this->payoutAuditValues($payout);
+        $payout->delete();
+        $this->audit($request, 'reconciliation.payout_deleted', $payout, $old, null);
+
+        return response()->json([
+            'success' => true,
+            'data' => ['id' => $publicId],
+            'message' => 'Catatan payout penyedia dihapus.',
+        ]);
+    }
+
+    private function validatePayout(Request $request): array
+    {
+        $data = $request->validate([
+            'platform' => ['required', 'string', 'max:80'],
+            'received_date' => ['required', 'date_format:Y-m-d'],
+            'currency' => ['sometimes', 'string', 'size:3'],
+            'amount' => ['required', 'numeric', 'min:0'],
+            'exchange_rate_idr' => ['sometimes', 'nullable', 'numeric', 'gt:0'],
+            'method' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'period_start' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'period_end' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
+        ]);
+
+        $platform = strtolower(trim($data['platform']));
+        if ($platform === '') {
+            throw ValidationException::withMessages(['platform' => 'Platform wajib diisi.']);
+        }
+        $currency = strtoupper(trim((string) ($data['currency'] ?? 'IDR'))) ?: 'IDR';
+        if (! preg_match('/^[A-Z]{3}$/', $currency)) {
+            throw ValidationException::withMessages(['currency' => 'Mata uang harus kode 3 huruf.']);
+        }
+        $exchange = $data['exchange_rate_idr'] ?? null;
+        if ($exchange === null || $exchange === '') {
+            if ($currency !== 'IDR') {
+                throw ValidationException::withMessages([
+                    'exchange_rate_idr' => 'Kurs ke IDR wajib diisi untuk mata uang selain IDR.',
+                ]);
+            }
+            $exchange = 1;
+        }
+        if (! empty($data['period_start']) && ! empty($data['period_end'])
+            && $data['period_start'] > $data['period_end']) {
+            throw ValidationException::withMessages([
+                'period_end' => 'Akhir periode tidak boleh sebelum awal periode.',
+            ]);
+        }
+
+        return [
+            'platform' => $platform,
+            'received_date' => $data['received_date'],
+            'currency' => $currency,
+            'amount' => number_format((float) $data['amount'], 6, '.', ''),
+            'exchange_rate_idr' => number_format((float) $exchange, 6, '.', ''),
+            'method' => isset($data['method']) ? trim((string) $data['method']) ?: null : null,
+            'period_start' => $data['period_start'] ?? null,
+            'period_end' => $data['period_end'] ?? null,
+            'notes' => isset($data['notes']) ? trim((string) $data['notes']) ?: null : null,
+        ];
+    }
+
+    private function payoutAuditValues(ProviderPayout $payout): array
+    {
+        return [
+            'platform' => $payout->platform,
+            'received_date' => $payout->received_date?->toDateString(),
+            'currency' => $payout->currency,
+            'amount' => (string) $payout->amount,
+            'exchange_rate_idr' => (string) $payout->exchange_rate_idr,
+            'amount_idr' => (string) $payout->amount_idr,
+            'method' => $payout->method,
+            'period_start' => $payout->period_start?->toDateString(),
+            'period_end' => $payout->period_end?->toDateString(),
+        ];
     }
 
     /**
