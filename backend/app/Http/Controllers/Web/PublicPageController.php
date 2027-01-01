@@ -68,6 +68,7 @@ class PublicPageController extends Controller
                 'title' => 'Kebijakan Pembayaran',
                 'body' => [
                     'Klik kandidat menunggu tahap validasi, biasanya H+1. Bila lolos, member menerima Rp35 per klik terverifikasi ke saldo pending; saldo menjadi tersedia setelah dikonfirmasi admin.',
+                    'Sebagian klik dapat tidak lolos validasi apabila terdeteksi aktivitas pengeklik yang curang atau tidak wajar, sehingga klik tersebut tidak masuk saldo.',
                     'Withdrawal MVP diproses manual ke bank atau e-wallet. Saat pengajuan dibuat, dana direservasi agar tidak dapat ditarik dua kali.',
                     'Withdrawal yang ditolak, gagal, atau dibatalkan saat pending akan dikembalikan ke saldo tersedia melalui ledger.',
                     'Minimum withdrawal adalah Rp50.000. Admin dapat mengubah minimum dan biaya; nilai yang berlaku akan ditampilkan sebelum pengajuan dibuat.',

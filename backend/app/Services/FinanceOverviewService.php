@@ -130,7 +130,8 @@ class FinanceOverviewService
         $revenuePerVerified = $traffic['verified_clicks'] > 0
             ? bcdiv($reportedPool, (string) $traffic['verified_clicks'], 6)
             : '0.000000';
-        $validThreshold = $this->settings->decimal('reconciliation_valid_threshold_idr', '60');
+        $validThreshold = $this->settings->decimal('reconciliation_valid_threshold_idr', '35');
+        $partialDivisor = $this->settings->decimal('reconciliation_partial_divisor_idr', '70');
         $planScenario = '97.000000';
 
         $warnings = [];
@@ -159,11 +160,12 @@ class FinanceOverviewService
                 'amount_idr' => '0.000000',
             ];
         } elseif ($traffic['candidate_clicks'] > 0
-            && bccomp($revenuePerCandidate, $validThreshold, 6) < 0) {
+            && bccomp($reportedPool, '0', 6) > 0
+            && bccomp($revenuePerCandidate, $validThreshold, 6) <= 0) {
             $warnings[] = [
                 'code' => 'below_valid_threshold',
                 'level' => 'warning',
-                'message' => 'Rata-rata pendapatan pool per klik kandidat di bawah target Rp60, jadi periode diproses dengan kuota persetujuan sebagian proporsional (minimal 1 klik selama pool positif), bukan ditolak semua.',
+                'message' => 'Rata-rata pendapatan pool per klik kandidat tidak di atas Rp35, jadi periode diproses dengan kuota persetujuan sebagian proporsional floor(total pool / Rp70), minimal 1 klik selama pool positif.',
                 'amount_idr' => bcsub($validThreshold, $revenuePerCandidate, 6),
             ];
         }
@@ -190,8 +192,9 @@ class FinanceOverviewService
                 'per_candidate_click_idr' => $revenuePerCandidate,
                 'per_verified_click_idr' => $revenuePerVerified,
                 'valid_threshold_idr' => $validThreshold,
-                'target_revenue_per_click_idr' => $validThreshold,
-                'approval_rule' => 'proportional_quota_minimum_one_when_pool_positive',
+                'full_approval_threshold_idr' => $validThreshold,
+                'partial_divisor_idr' => $partialDivisor,
+                'approval_rule' => 'average_above_35_all_approved_otherwise_floor_pool_divided_by_70',
                 'plan_scenario_per_click_idr' => $planScenario,
                 'plan_status' => $this->planStatus(
                     $traffic['candidate_clicks'],
@@ -376,7 +379,7 @@ class FinanceOverviewService
         if (bccomp($average, $planScenario, 6) >= 0) {
             return 'at_or_above_plan';
         }
-        if (bccomp($average, $validThreshold, 6) >= 0) {
+        if (bccomp($average, $validThreshold, 6) > 0) {
             return 'above_threshold_below_plan';
         }
         if (bccomp($average, '0', 6) > 0) {

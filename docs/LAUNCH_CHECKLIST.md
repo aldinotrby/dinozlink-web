@@ -77,8 +77,8 @@ rekonsiliasi terbukti menghasilkan pendapatan nyata.
 - [ ] **[KODE]** Masukkan laporan pendapatan harian tiap penyedia ke
       Panel Admin → Rekonsiliasi (manual/CSV); periksa rata-rata
       total pool, rata-rata per klik, preview kuota disetujui/ditolak,
-      dan rincian per member terhadap target Rp60 per klik disetujui.
-- [ ] Sesuaikan tarif member (bawaan Rp35/klik valid) dan target
+      dan rincian per member terhadap aturan rata-rata >Rp35 semua disetujui, selain itu kuota floor(pool/Rp70).
+- [ ] Sesuaikan tarif member (bawaan Rp35/klik valid) dan ambang/pembagi rekonsiliasi
       hanya dari data eCPM, rasio invalid, dan hold jaringan yang
       nyata; jangan menaikkan janji sebelum payout pertama cair.
 - [ ] **[AKUN]** Hubungkan API statistik penyedia bila token dan
