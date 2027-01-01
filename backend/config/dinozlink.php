@@ -49,7 +49,7 @@ return [
         'countdown_seconds' => '5',
         'duplicate_window_hours' => '24',
         'ad_slot_mode' => 'null',
-        'ad_slot_label' => 'Ruang iklan pengujian',
+        'ad_slot_label' => 'Konten tambahan',
         'article_stages_count' => '3',
         'article_min_seconds' => '5',
         // Timer per tahap artikel (detik), ditegakkan server di setiap tahap.
