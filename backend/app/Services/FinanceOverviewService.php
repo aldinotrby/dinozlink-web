@@ -131,7 +131,6 @@ class FinanceOverviewService
             ? bcdiv($reportedPool, (string) $traffic['verified_clicks'], 6)
             : '0.000000';
         $validThreshold = $this->settings->decimal('reconciliation_valid_threshold_idr', '60');
-        $rejectThreshold = $this->settings->decimal('reconciliation_reject_threshold_idr', '50');
         $planScenario = '97.000000';
 
         $warnings = [];
@@ -163,8 +162,8 @@ class FinanceOverviewService
             && bccomp($revenuePerCandidate, $validThreshold, 6) < 0) {
             $warnings[] = [
                 'code' => 'below_valid_threshold',
-                'level' => bccomp($revenuePerCandidate, $rejectThreshold, 6) < 0 ? 'danger' : 'warning',
-                'message' => 'Rata-rata pendapatan pool per klik kandidat masih di bawah ambang lolos rencana.',
+                'level' => 'warning',
+                'message' => 'Rata-rata pendapatan pool per klik kandidat di bawah target Rp60, jadi periode diproses dengan kuota persetujuan sebagian proporsional (minimal 1 klik selama pool positif), bukan ditolak semua.',
                 'amount_idr' => bcsub($validThreshold, $revenuePerCandidate, 6),
             ];
         }
@@ -191,14 +190,14 @@ class FinanceOverviewService
                 'per_candidate_click_idr' => $revenuePerCandidate,
                 'per_verified_click_idr' => $revenuePerVerified,
                 'valid_threshold_idr' => $validThreshold,
-                'reject_threshold_idr' => $rejectThreshold,
+                'target_revenue_per_click_idr' => $validThreshold,
+                'approval_rule' => 'proportional_quota_minimum_one_when_pool_positive',
                 'plan_scenario_per_click_idr' => $planScenario,
                 'plan_status' => $this->planStatus(
                     $traffic['candidate_clicks'],
                     $poolReports->count(),
                     $revenuePerCandidate,
                     $validThreshold,
-                    $rejectThreshold,
                     $planScenario,
                 ),
                 'member_earning_credited_idr' => $memberEarningCredited,
@@ -228,7 +227,7 @@ class FinanceOverviewService
                 'cash_coverage_ratio' => $coverageRatio,
             ],
             'providers' => $this->providerTotals($start, $end),
-            'daily' => $this->daily($start, $end, $poolPlacements, $validThreshold, $rejectThreshold),
+            'daily' => $this->daily($start, $end, $poolPlacements, $validThreshold),
             'warnings' => $warnings,
         ];
     }
@@ -304,7 +303,6 @@ class FinanceOverviewService
         string $end,
         array $poolPlacements,
         string $validThreshold,
-        string $rejectThreshold,
     ): array {
         $rows = [];
         $date = Carbon::createFromFormat('Y-m-d', $start)->startOfDay();
@@ -350,7 +348,6 @@ class FinanceOverviewService
                     $reportCount,
                     $average,
                     $validThreshold,
-                    $rejectThreshold,
                     '97.000000',
                 ),
             ];
@@ -365,7 +362,6 @@ class FinanceOverviewService
         int $reportCount,
         string $average,
         string $validThreshold,
-        string $rejectThreshold,
         string $planScenario,
     ): string {
         if ($candidateClicks === 0 && $reportCount === 0) {
@@ -383,11 +379,11 @@ class FinanceOverviewService
         if (bccomp($average, $validThreshold, 6) >= 0) {
             return 'above_threshold_below_plan';
         }
-        if (bccomp($average, $rejectThreshold, 6) >= 0) {
-            return 'held_zone';
+        if (bccomp($average, '0', 6) > 0) {
+            return 'partial_proportional';
         }
 
-        return 'below_reject_threshold';
+        return 'zero_pool';
     }
 
     private function parseDate(string $value, string $field): Carbon

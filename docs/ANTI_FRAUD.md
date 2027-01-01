@@ -57,8 +57,9 @@ selalu terdeteksi tanpa layanan intelijen IP berbayar.
 Karena itu perlindungan uangnya berlapis sampai ke hilir: klik yang
 lolos pun baru berstatus **kandidat**. Earning hanya lahir dari
 pendapatan provider yang benar-benar masuk dan direkonsiliasi
-(rata-rata per klik di bawah ambang ditolak, kredit dibatasi 70%
-pendapatan per klik). Klik curang yang lolos tidak menciptakan uang
+(target bawaan Rp60 per klik disetujui; pool positif di bawah
+target hanya menyetujui kuota proporsional, kredit dibatasi 70%
+pendapatan per klik disetujui, dengan target sebagai lantai). Klik curang yang lolos tidak menciptakan uang
 dari ketiadaan — ia hanya mengencerkan pool yang sama, dan pola
 abnormalnya terlihat di statistik invalid/kandidat untuk ditinjau
 admin sebelum payout manual disetujui.

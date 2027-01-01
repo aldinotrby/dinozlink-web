@@ -10,6 +10,7 @@ use App\Models\ShortlinkEvent;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -19,19 +20,17 @@ use Illuminate\Validation\ValidationException;
  * Jaringan iklan melaporkan pendapatan total per tanggal/placement
  * (sering terlambat), bukan pendapatan per klik publisher. Karena itu
  * klik yang lolos anti-fraud hanya kandidat; keputusan bayar/tidak
- * diambil per tanggal dari rata-rata pool laporan provider dibagi
- * jumlah kandidat yang menunggu:
+ * diambil per tanggal dari total pool laporan provider:
  *
- *   rata-rata >= ambang valid (bawaan Rp60)  -> setujui
- *   rata-rata <  ambang tolak (bawaan Rp50)  -> tolak
- *   di antaranya                             -> tahan, kecuali admin
- *                                               memutuskan manual
- *   belum ada laporan                        -> awaiting_reports
+ *   rata-rata >= target (bawaan Rp60) -> semua kandidat disetujui
+ *   pool > 0 tetapi rata-rata < target -> kuota floor(pool / target),
+ *       minimal 1 klik, dibagi proporsional per member; sisanya ditolak
+ *   pool = 0 -> tidak ada klik yang dapat disetujui
+ *   belum ada laporan -> awaiting_reports
  *
- * Kredit per klik yang disetujui dibatasi dua arah:
- *   min(CPM/1000, rata-rata * bagian publisher %)
- * sehingga total kredit tidak pernah melebihi bagian publisher dari
- * pendapatan provider yang benar-benar dilaporkan.
+ * Tidak ada penolakan massal selama pool positif. Kredit per klik yang
+ * disetujui adalah min(CPM/1000, target * bagian publisher %), sehingga
+ * tarif bawaan member tetap Rp35 untuk setiap klik dalam kuota.
  */
 class RevenueReconciliationService
 {
@@ -55,7 +54,7 @@ class RevenueReconciliationService
             'article_3_seconds' => $this->settings->integer('article_3_seconds', 15),
             'final_countdown_seconds' => $this->settings->integer('final_countdown_seconds', 5),
             'reconciliation_valid_threshold_idr' => $this->settings->decimal('reconciliation_valid_threshold_idr', '60'),
-            'reconciliation_reject_threshold_idr' => $this->settings->decimal('reconciliation_reject_threshold_idr', '50'),
+            'reconciliation_target_revenue_per_click_idr' => $this->settings->decimal('reconciliation_valid_threshold_idr', '60'),
             'publisher_revenue_share_percent' => $this->settings->decimal('publisher_revenue_share_percent', '70'),
             'reconciliation_include_landing' => $this->settings->get('reconciliation_include_landing', '0') === '1',
         ];
@@ -66,21 +65,40 @@ class RevenueReconciliationService
      */
     public function preview(string $date, ?bool $includeLanding = null, ?string $decision = null): array
     {
+        // Keputusan manual lama tidak lagi dipakai: pool positif selalu
+        // menghasilkan kuota proporsional dan tidak menolak semua klik.
+        unset($decision);
         $date = $this->normalizeDate($date);
         $includeLanding ??= $this->settings->get('reconciliation_include_landing', '0') === '1';
-        $decision = $this->normalizeDecision($decision);
 
-        $awaiting = $this->awaitingQuery($date);
-        $awaitingCount = (clone $awaiting)->count();
-        $awaitingAmount = $this->money((clone $awaiting)->sum('amount'));
+        $awaitingEarnings = EarningRecord::query()
+            ->with(['user', 'event'])
+            ->whereDate('reconciliation_date', $date)
+            ->where('status', 'awaiting_reconciliation')
+            ->orderBy('id')
+            ->get();
+        $awaitingCount = $awaitingEarnings->count();
+        $awaitingAmount = $this->money($awaitingEarnings->sum('amount'));
 
         $existing = RevenueReconciliation::query()
             ->whereDate('reconciliation_date', $date)->first();
 
-        // Tanggal yang sudah diproses final dan tidak punya kandidat baru:
-        // tampilkan snapshot hasil proses, bukan rata-rata dari nol kandidat.
         if ($existing && $awaitingCount === 0
-            && in_array($existing->status, ['approved', 'rejected'], true)) {
+            && in_array($existing->status, ['approved', 'partially_approved', 'rejected'], true)) {
+            $processedEarnings = EarningRecord::query()
+                ->with(['user', 'event'])
+                ->where('revenue_reconciliation_id', $existing->id)
+                ->orderBy('id')
+                ->get();
+            $approvedIds = $processedEarnings
+                ->whereIn('status', ['estimated', 'confirmed'])
+                ->pluck('id')->all();
+            $allocation = $this->allocationBreakdown(
+                $processedEarnings,
+                $approvedIds,
+                $this->money($existing->publisher_cap_idr),
+            );
+
             return $this->previewArray(
                 date: $date,
                 status: $existing->status,
@@ -95,20 +113,30 @@ class RevenueReconciliationService
                 includeLanding: (bool) $existing->include_landing,
                 reconciliation: $existing,
                 validThreshold: $this->money($existing->valid_threshold_idr),
-                rejectThreshold: $this->money($existing->reject_threshold_idr),
                 sharePercent: $this->money($existing->publisher_revenue_share_percent),
+                approvedQuota: (int) $existing->approved_count,
+                memberBreakdown: $allocation['members'],
+                totalCredit: $allocation['total_credit_idr'],
             );
         }
 
         [$reportsCount, $pool] = $this->poolFor($date, $includeLanding);
         $average = $awaitingCount > 0 ? bcdiv($pool, (string) $awaitingCount, 6) : '0.000000';
+        $target = $this->targetRevenuePerClick();
         $share = $this->settings->decimal('publisher_revenue_share_percent', '70');
-        $cap = $this->publisherCap($average, $share);
-        $credit = $this->previewCreditPerClick($date, $cap, $awaitingCount);
+        $quota = $this->approvedQuota($reportsCount, $awaitingCount, $pool, $target);
+        $cap = $this->publisherCap($target, $share, $pool, $quota);
+        $allocation = $this->proportionalAllocation($awaitingEarnings, $quota, $cap);
+        $credit = $quota > 0
+            ? bcdiv($allocation['total_credit_idr'], (string) $quota, 6)
+            : $this->previewCreditPerClick($cap);
+
+        $previewStatus = $this->decideStatus($reportsCount, $awaitingCount, $pool, $quota);
 
         return $this->previewArray(
             date: $date,
-            status: $this->decideStatus($reportsCount, $awaitingCount, $average, $decision),
+            status: $previewStatus === 'awaiting_reports' ? $previewStatus : 'awaiting_process',
+            previewStatus: $previewStatus,
             candidateCount: $awaitingCount,
             awaitingCount: $awaitingCount,
             awaitingAmount: $awaitingAmount,
@@ -119,6 +147,9 @@ class RevenueReconciliationService
             credit: $credit,
             includeLanding: $includeLanding,
             reconciliation: $existing,
+            approvedQuota: $quota,
+            memberBreakdown: $allocation['members'],
+            totalCredit: $allocation['total_credit_idr'],
         );
     }
 
@@ -154,11 +185,13 @@ class RevenueReconciliationService
         ?User $actor = null,
         ?bool $includeLanding = null,
     ): RevenueReconciliation {
+        // Parameter decision dipertahankan untuk kompatibilitas API lama,
+        // tetapi tidak lagi dapat memaksa penolakan/persetujuan massal.
+        unset($decision);
         $date = $this->normalizeDate($date);
-        $decision = $this->normalizeDecision($decision);
         $includeLanding ??= $this->settings->get('reconciliation_include_landing', '0') === '1';
 
-        return DB::transaction(function () use ($date, $decision, $actor, $includeLanding): RevenueReconciliation {
+        return DB::transaction(function () use ($date, $actor, $includeLanding): RevenueReconciliation {
             $reconciliation = RevenueReconciliation::query()
                 ->whereDate('reconciliation_date', $date)
                 ->lockForUpdate()
@@ -176,65 +209,58 @@ class RevenueReconciliationService
                 ->lockForUpdate()
                 ->get();
 
-            // Sudah final dan tidak ada kandidat baru: jangan ubah apa pun.
             if ($earnings->isEmpty()
-                && in_array($reconciliation->status, ['approved', 'rejected'], true)) {
+                && in_array($reconciliation->status, ['approved', 'partially_approved', 'rejected'], true)) {
                 return $reconciliation;
             }
 
             [$reportsCount, $pool] = $this->poolFor($date, $includeLanding);
             $candidateCount = $earnings->count();
             $average = $candidateCount > 0 ? bcdiv($pool, (string) $candidateCount, 6) : '0.000000';
+            $target = $this->targetRevenuePerClick();
             $share = $this->settings->decimal('publisher_revenue_share_percent', '70');
-            $cap = $this->publisherCap($average, $share);
-            $cpmPerClick = bcdiv($this->settings->decimal('publisher_cpm_idr', '35000'), '1000', 6);
-            $creditPerClick = bccomp($cpmPerClick, $cap, 6) <= 0 ? $cpmPerClick : $cap;
-            $status = $this->decideStatus($reportsCount, $candidateCount, $average, $decision);
+            $quota = $this->approvedQuota($reportsCount, $candidateCount, $pool, $target);
+            $cap = $this->publisherCap($target, $share, $pool, $quota);
+            $allocation = $this->proportionalAllocation($earnings, $quota, $cap);
+            $approvedIds = array_flip($allocation['approved_ids']);
+            $status = $this->decideStatus($reportsCount, $candidateCount, $pool, $quota);
+            $creditPerClick = $quota > 0
+                ? bcdiv($allocation['total_credit_idr'], (string) $quota, 6)
+                : $this->previewCreditPerClick($cap);
 
             $reconciliation->forceFill([
                 'status' => $status,
                 'candidate_count' => $candidateCount,
-                'approved_count' => $status === 'approved' ? $candidateCount : 0,
-                'rejected_count' => $status === 'rejected' ? $candidateCount : 0,
-                'held_count' => in_array($status, ['held', 'awaiting_reports'], true) ? $candidateCount : 0,
+                'approved_count' => $status === 'awaiting_reports' ? 0 : $quota,
+                'rejected_count' => $status === 'awaiting_reports' ? 0 : $candidateCount - $quota,
+                'held_count' => $status === 'awaiting_reports' ? $candidateCount : 0,
                 'reports_count' => $reportsCount,
                 'pool_revenue_idr' => $pool,
                 'average_revenue_per_click_idr' => $average,
                 'publisher_cap_idr' => $cap,
                 'credit_per_click_idr' => $creditPerClick,
-                'valid_threshold_idr' => $this->settings->decimal('reconciliation_valid_threshold_idr', '60'),
-                'reject_threshold_idr' => $this->settings->decimal('reconciliation_reject_threshold_idr', '50'),
+                'valid_threshold_idr' => $target,
+                // Kolom lama dipertahankan untuk riwayat skema; aturan baru
+                // tidak memakai ambang tolak terpisah.
+                'reject_threshold_idr' => '0.000000',
                 'publisher_revenue_share_percent' => $share,
                 'include_landing' => $includeLanding,
-                'manual_decision' => $decision,
+                'manual_decision' => null,
                 'processed_by' => $actor?->id,
                 'processed_at' => now(),
                 'reversed_by' => null,
                 'reversed_at' => null,
             ])->save();
 
-            if ($status === 'approved') {
-                $totalCredit = '0.000000';
+            if ($status !== 'awaiting_reports') {
                 foreach ($earnings as $earning) {
-                    $totalCredit = bcadd(
-                        $totalCredit,
-                        $this->approveEarning($reconciliation, $earning, $average, $cap, $actor),
-                        6
-                    );
-                }
-                if ($candidateCount > 0) {
-                    // Kredit per klik aktual (rata-rata bila snapshot CPM
-                    // antar kandidat berbeda), bukan sekadar CPM saat ini.
-                    $reconciliation->forceFill([
-                        'credit_per_click_idr' => bcdiv($totalCredit, (string) $candidateCount, 6),
-                    ])->save();
-                }
-            } elseif ($status === 'rejected') {
-                foreach ($earnings as $earning) {
-                    $this->rejectEarning($reconciliation, $earning, $average, $cap);
+                    if (isset($approvedIds[$earning->id])) {
+                        $this->approveEarning($reconciliation, $earning, $average, $cap, $actor);
+                    } else {
+                        $this->rejectEarning($reconciliation, $earning, $average, $cap);
+                    }
                 }
             }
-            // held / awaiting_reports: earning tetap awaiting, tanpa kredit.
 
             return $reconciliation->refresh();
         });
@@ -254,9 +280,9 @@ class RevenueReconciliationService
             if ($locked->status === 'reversed') {
                 return $locked; // idempoten
             }
-            if (! in_array($locked->status, ['approved', 'rejected'], true)) {
+            if (! in_array($locked->status, ['approved', 'partially_approved', 'rejected'], true)) {
                 throw ValidationException::withMessages([
-                    'reconciliation' => 'Hanya rekonsiliasi yang sudah diproses (approved/rejected) yang dapat dibalik.',
+                    'reconciliation' => 'Hanya rekonsiliasi yang sudah diproses yang dapat dibalik.',
                 ]);
             }
 
@@ -496,8 +522,8 @@ class RevenueReconciliationService
         ?User $actor,
     ): string {
         $estimate = $this->money($earning->estimated_amount ?? bcdiv($this->money($earning->cpm_snapshot), '1000', 6));
-        // Kredit per klik = min(CPM/1000, rata-rata * bagian publisher).
-        $credit = bccomp($estimate, $cap, 6) <= 0 ? $estimate : $cap;
+        // Kredit per klik dalam kuota = min(CPM/1000, cap bagian publisher).
+        $credit = $this->creditForEarning($earning, $cap);
 
         $earning->forceFill([
             'status' => 'estimated',
@@ -637,62 +663,176 @@ class RevenueReconciliationService
         return [(clone $query)->count(), $this->money((clone $query)->sum('revenue_idr'))];
     }
 
-    private function decideStatus(int $reportsCount, int $candidateCount, string $average, ?string $decision): string
+    private function targetRevenuePerClick(): string
     {
-        if ($reportsCount === 0) {
-            return 'awaiting_reports';
-        }
-        if ($candidateCount === 0) {
-            return 'awaiting_reports';
+        $target = $this->settings->decimal('reconciliation_valid_threshold_idr', '60');
+
+        return bccomp($target, '0', 6) > 0 ? $target : '60.000000';
+    }
+
+    private function approvedQuota(int $reportsCount, int $candidateCount, string $pool, string $target): int
+    {
+        if ($reportsCount === 0 || $candidateCount === 0 || bccomp($pool, '0', 6) <= 0) {
+            return 0;
         }
 
-        $valid = $this->settings->decimal('reconciliation_valid_threshold_idr', '60');
-        $reject = $this->settings->decimal('reconciliation_reject_threshold_idr', '50');
+        $quota = (int) bcdiv($pool, $target, 0);
 
-        if (bccomp($average, $valid, 6) >= 0) {
-            return 'approved';
+        // Pool positif tidak pernah menolak semua klik.
+        return min($candidateCount, max(1, $quota));
+    }
+
+    private function decideStatus(int $reportsCount, int $candidateCount, string $pool, int $quota): string
+    {
+        if ($reportsCount === 0 || $candidateCount === 0) {
+            return 'awaiting_reports';
         }
-        if (bccomp($average, $reject, 6) < 0) {
+        if (bccomp($pool, '0', 6) <= 0 || $quota === 0) {
             return 'rejected';
         }
 
-        // Pita tahan: hanya keputusan manual admin yang menggerakkan.
-        return match ($decision) {
-            'approve' => 'approved',
-            'reject' => 'rejected',
-            default => 'held',
-        };
+        return $quota >= $candidateCount ? 'approved' : 'partially_approved';
     }
 
-    private function previewCreditPerClick(string $date, string $cap, int $candidateCount): string
+    /**
+     * Bagi kuota proporsional menurut kontribusi kandidat tiap member
+     * dengan metode largest remainder. Di dalam member, klik kualitas
+     * terbaik dan paling awal dipilih lebih dulu.
+     *
+     * @return array{approved_ids: array<int, int>, members: array<int, array<string, mixed>>, total_credit_idr: string}
+     */
+    private function proportionalAllocation(Collection $earnings, int $quota, string $cap): array
     {
-        if ($candidateCount === 0) {
-            $cpmPerClick = bcdiv($this->settings->decimal('publisher_cpm_idr', '35000'), '1000', 6);
+        $total = $earnings->count();
+        if ($total === 0 || $quota <= 0) {
+            return $this->allocationBreakdown($earnings, [], $cap);
+        }
+        $quota = min($quota, $total);
 
-            return bccomp($cpmPerClick, $cap, 6) <= 0 ? $cpmPerClick : $cap;
+        $groups = $earnings->groupBy('user_id')->map(function (Collection $group) use ($quota, $total): array {
+            $exactNumerator = $quota * $group->count();
+            return [
+                'user_id' => (int) $group->first()->user_id,
+                'earnings' => $group,
+                'candidate_count' => $group->count(),
+                'quota' => intdiv($exactNumerator, $total),
+                'remainder' => $exactNumerator % $total,
+                'first_id' => (int) $group->min('id'),
+            ];
+        })->values();
+
+        $remaining = $quota - $groups->sum('quota');
+        $groups = $groups->sort(function (array $a, array $b): int {
+            return [$b['remainder'], $b['candidate_count'], -$a['first_id']]
+                <=> [$a['remainder'], $a['candidate_count'], -$b['first_id']];
+        })->values();
+
+        $approvedIds = [];
+        foreach ($groups as $index => $group) {
+            $memberQuota = min(
+                $group['candidate_count'],
+                $group['quota'] + ($index < $remaining ? 1 : 0),
+            );
+            $selected = $group['earnings']
+                ->sort(function (EarningRecord $a, EarningRecord $b): int {
+                    return [$this->qualityScore($b), -$a->id]
+                        <=> [$this->qualityScore($a), -$b->id];
+                })
+                ->take($memberQuota);
+            foreach ($selected as $earning) {
+                $approvedIds[] = (int) $earning->id;
+            }
         }
 
-        $total = '0.000000';
-        $estimates = $this->awaitingQuery($date)
-            ->pluck('estimated_amount');
-        foreach ($estimates as $estimate) {
-            $estimate = $this->money($estimate ?? bcdiv($this->settings->decimal('publisher_cpm_idr', '35000'), '1000', 6));
-            $total = bcadd($total, bccomp($estimate, $cap, 6) <= 0 ? $estimate : $cap, 6);
+        return $this->allocationBreakdown($earnings, $approvedIds, $cap);
+    }
+
+    /** @return array{approved_ids: array<int, int>, members: array<int, array<string, mixed>>, total_credit_idr: string} */
+    private function allocationBreakdown(Collection $earnings, array $approvedIds, string $cap): array
+    {
+        $approved = array_flip(array_map('intval', $approvedIds));
+        $totalCredit = '0.000000';
+        $members = $earnings->groupBy('user_id')->map(function (Collection $group) use ($approved, $cap, &$totalCredit): array {
+            $approvedCount = 0;
+            $memberCredit = '0.000000';
+            foreach ($group as $earning) {
+                if (! isset($approved[(int) $earning->id])) {
+                    continue;
+                }
+                $approvedCount++;
+                $credit = in_array($earning->status, ['estimated', 'confirmed'], true)
+                    ? $this->money($earning->amount)
+                    : $this->creditForEarning($earning, $cap);
+                $memberCredit = bcadd($memberCredit, $credit, 6);
+            }
+            $totalCredit = bcadd($totalCredit, $memberCredit, 6);
+            $user = $group->first()->user;
+
+            return [
+                'user_id' => $user?->public_id,
+                'member_id' => $user?->public_id,
+                'name' => $user?->name,
+                'email' => $user?->email,
+                'candidate_count' => $group->count(),
+                'approved_quota_count' => $approvedCount,
+                'approved_count' => $approvedCount,
+                'rejected_count' => $group->count() - $approvedCount,
+                'credit_idr' => $memberCredit,
+                'total_credit_idr' => $memberCredit,
+            ];
+        })->sortByDesc('candidate_count')->values()->all();
+
+        return [
+            'approved_ids' => array_values(array_map('intval', $approvedIds)),
+            'members' => $members,
+            'total_credit_idr' => $totalCredit,
+        ];
+    }
+
+    private function qualityScore(EarningRecord $earning): int
+    {
+        $event = $earning->event;
+        if (! $event) {
+            return 0;
         }
 
-        return bcdiv($total, (string) $candidateCount, 6);
+        $score = 1;
+        foreach (['device_type', 'browser', 'operating_system', 'country_code', 'referrer_domain'] as $field) {
+            $value = strtolower(trim((string) ($event->{$field} ?? '')));
+            if ($value !== '' && ! in_array($value, ['unknown', 'tidak diketahui', '-'], true)) {
+                $score++;
+            }
+        }
+        if ($event->monetization_session_id) {
+            $score += 2;
+        }
+
+        return $score;
     }
 
-    private function publisherCap(string $average, string $sharePercent): string
+    private function creditForEarning(EarningRecord $earning, string $cap): string
     {
-        return bcdiv(bcmul($average, $sharePercent, 6), '100', 6);
+        $estimate = $this->money($earning->estimated_amount ?? bcdiv($this->money($earning->cpm_snapshot), '1000', 6));
+
+        return bccomp($estimate, $cap, 6) <= 0 ? $estimate : $cap;
     }
 
-    private function awaitingQuery(string $date)
+    private function previewCreditPerClick(string $cap): string
     {
-        return EarningRecord::query()
-            ->whereDate('reconciliation_date', $date)
-            ->where('status', 'awaiting_reconciliation');
+        $cpmPerClick = bcdiv($this->settings->decimal('publisher_cpm_idr', '35000'), '1000', 6);
+
+        return bccomp($cpmPerClick, $cap, 6) <= 0 ? $cpmPerClick : $cap;
+    }
+
+    private function publisherCap(string $target, string $share, string $pool, int $quota): string
+    {
+        // Pendapatan yang menopang tiap klik disetujui adalah pool/kuota.
+        // Target menjadi lantai agar pengecualian minimal 1 klik pada pool
+        // sangat kecil tetap membayar tarif member bawaan.
+        $revenuePerApproved = $quota > 0 ? bcdiv($pool, (string) $quota, 6) : $target;
+        $basis = bccomp($revenuePerApproved, $target, 6) > 0 ? $revenuePerApproved : $target;
+
+        return bcdiv(bcmul($basis, $share, 6), '100', 6);
     }
 
     private function previewArray(
@@ -709,30 +849,51 @@ class RevenueReconciliationService
         bool $includeLanding,
         ?RevenueReconciliation $reconciliation,
         ?string $validThreshold = null,
-        ?string $rejectThreshold = null,
         ?string $sharePercent = null,
+        int $approvedQuota = 0,
+        array $memberBreakdown = [],
+        string $totalCredit = '0.000000',
+        ?string $previewStatus = null,
     ): array {
+        $target = $validThreshold ?? $this->targetRevenuePerClick();
+        $isFinal = in_array($status, ['approved', 'partially_approved', 'rejected'], true)
+            && $awaitingCount === 0;
+        $approvedCount = $isFinal
+            ? (int) ($reconciliation?->approved_count ?? $approvedQuota)
+            : $approvedQuota;
+        $rejectedCount = $isFinal
+            ? (int) ($reconciliation?->rejected_count ?? max(0, $candidateCount - $approvedQuota))
+            : ($status === 'awaiting_reports' ? 0 : max(0, $candidateCount - $approvedQuota));
+
         return [
             'date' => $date,
             'reconciliation_date' => $date,
             'status' => $status,
-            'decision' => $status,
+            'decision' => $previewStatus ?? $status,
+            'preview_status' => $previewStatus ?? $status,
+            'is_processed' => $isFinal,
             'candidate_count' => $candidateCount,
             'awaiting_count' => $awaitingCount,
             'awaiting_amount' => $awaitingAmount,
             'candidate_amount' => $awaitingAmount,
-            'approved_count' => EarningRecord::query()->whereDate('reconciliation_date', $date)
-                ->whereIn('status', ['estimated', 'confirmed'])->count(),
-            'rejected_count' => EarningRecord::query()->whereDate('reconciliation_date', $date)
-                ->where('status', 'reconciliation_rejected')->count(),
+            'approved_quota_count' => $approvedQuota,
+            'approved_count' => $approvedCount,
+            'rejected_count' => $rejectedCount,
+            'held_count' => $status === 'awaiting_reports' ? $candidateCount : 0,
+            'member_breakdown' => $memberBreakdown,
             'reports_count' => $reportsCount,
+            'report_count' => $reportsCount,
             'pool_revenue_idr' => $pool,
+            'total_revenue_idr' => $pool,
             'average_revenue_per_click_idr' => $average,
+            'average_per_click_idr' => $average,
             'provider_revenue_per_click_idr' => $average,
             'publisher_cap_idr' => $cap,
             'credit_per_click_idr' => $credit,
-            'valid_threshold_idr' => $validThreshold ?? $this->settings->decimal('reconciliation_valid_threshold_idr', '60'),
-            'reject_threshold_idr' => $rejectThreshold ?? $this->settings->decimal('reconciliation_reject_threshold_idr', '50'),
+            'total_credit_idr' => $totalCredit,
+            'total_credited_idr' => $totalCredit,
+            'valid_threshold_idr' => $target,
+            'target_revenue_per_click_idr' => $target,
             'publisher_revenue_share_percent' => $sharePercent ?? $this->settings->decimal('publisher_revenue_share_percent', '70'),
             'include_landing' => $includeLanding,
             'reconciliation_id' => $reconciliation?->public_id,
@@ -751,15 +912,6 @@ class RevenueReconciliationService
         }
 
         return $date;
-    }
-
-    private function normalizeDecision(?string $decision): ?string
-    {
-        return match (strtolower(trim((string) $decision))) {
-            'approve', 'approved' => 'approve',
-            'reject', 'rejected' => 'reject',
-            default => null,
-        };
     }
 
     private function money(mixed $value): string
