@@ -31,7 +31,11 @@ class AdSlotService
             return collect();
         }
 
-        return AdSlot::query()->activeForPlacement($placement)->get();
+        // Slot placeholder preset tidak pernah tampil ke pengunjung,
+        // sekalipun barisnya terlanjur aktif di database.
+        return AdSlot::query()->activeForPlacement($placement)->get()
+            ->reject(fn (AdSlot $slot): bool => $slot->isPlaceholder())
+            ->values();
     }
 
     /**

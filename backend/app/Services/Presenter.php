@@ -59,6 +59,7 @@ class Presenter
             'render_mode' => $slot->render_mode,
             'code' => $slot->code,
             'is_active' => (bool) $slot->is_active,
+            'is_placeholder' => $slot->isPlaceholder(),
             'sort_order' => (int) $slot->sort_order,
             'notes' => $slot->notes,
             'created_at' => $slot->created_at?->toIso8601String(),

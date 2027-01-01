@@ -4,6 +4,39 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.3.0] - 2027-01-01
+
+Persiapan sebelum online: preset penempatan iklan 3 penyedia dan
+panduan go-live, tanpa membutuhkan domain/VPS/akun baru.
+
+### Ditambah
+
+- **Preset 3 penyedia per artikel** di Panel Admin → Iklan: tombol
+  "Buat preset 3 penyedia" membuat 12 slot nonaktif siap tempel script
+  (tiap artikel Monetag + HilltopAds + Adsterra dengan jenis iklan
+  berbeda, final 1 slot ringan, landing 2 slot ringan), **tanpa
+  popunder**. Preset idempotent, tidak menimpa slot/script yang sudah
+  ada, melaporkan dibuat/dilewati, dan ter-audit.
+- Slot preset berisi placeholder dan tidak bisa diaktifkan sebelum
+  script asli penyedia ditempel (validasi backend); placeholder tidak
+  pernah tampil ke pengunjung. Jenis iklan baru: In-Page Push dan
+  Interstitial.
+- `docs/ADSTERRA_SIGNUP.md`: langkah daftar Adsterra dari nol,
+  verifikasi domain, unit iklan sesuai preset, kategori iklan yang
+  dimatikan (judi/dewasa/crypto/pinjaman/mVAS/APK), pengungkapan model
+  countdown 3 artikel + bagi hasil ke jaringan, dan payout.
+- `docs/LAUNCH_CHECKLIST.md`: urutan go-live domain/VPS, email domain
+  SPF/DKIM/DMARC, Turnstile, 2FA admin, pasang script per preset, uji
+  trafik kecil 100–500 klik, rekonsiliasi, payout, dan modal WD,
+  dengan penanda mana yang butuh uang/akun pemilik.
+
+### Catatan upgrade
+
+Tanpa migration. Jalankan `git pull origin main`, lalu restart backend
+dan frontend. Preset dibuat manual dari Panel Admin → Iklan saat siap;
+script asli baru menghasilkan uang setelah domain produksi
+terverifikasi di penyedia.
+
 ## [1.2.1] - 2026-12-30
 
 CPM member menjadi Rp35.000 per 1.000 klik valid hasil rekonsiliasi.
