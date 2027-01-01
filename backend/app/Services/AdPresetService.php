@@ -64,11 +64,12 @@ class AdPresetService
                 'Monetag: buat zona In-Page Push khusus halaman final. Hanya satu slot ringan di final '
                 .'agar tombol link tujuan tidak tertutup iklan.'),
 
-            // Landing: ringan, maksimal 2 slot preset
+            // Landing: tepat satu slot ringan untuk pengunjung halaman
+            // utama; pendapatannya tambahan pemilik dan tidak masuk
+            // pool rekonsiliasi klik secara bawaan.
             $slot('landing', 'Landing', 'Adsterra', 'native', 'Native', 'middle', 10,
-                'Adsterra: Websites → pilih domain → Add ad unit Native Banner untuk landing, salin kodenya.'),
-            $slot('landing', 'Landing', 'Monetag', 'banner', 'Banner', 'bottom', 20,
-                'Monetag: buat zona Banner ringan untuk landing, salin script zonanya.'),
+                'Adsterra: Websites → pilih domain → Add ad unit Native Banner untuk landing, salin kodenya. '
+                .'Hanya satu iklan ringan di landing agar hero dan tombol utama tidak terganggu.'),
         ];
     }
 
