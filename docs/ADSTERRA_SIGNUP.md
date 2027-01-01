@@ -53,7 +53,9 @@ atau kode OTP akun Adsterra ke siapa pun.
    - **Artikel 2:** Add ad unit → **Social Bar**.
    - **Artikel 3:** Add ad unit → **Interstitial**.
    - **Landing:** Add ad unit → **Native Banner** (unit terpisah dari
-     Artikel 1 agar statistiknya tidak tercampur).
+     Artikel 1 agar statistiknya tidak tercampur). Ini satu-satunya
+     iklan ringan di landing; pendapatannya tidak masuk pool
+     rekonsiliasi klik secara bawaan.
    Beri nama unit yang jelas, misalnya `DinozLink Artikel 1 Native`.
 9. Untuk tiap unit, salin scriptnya lalu tempel di DinozLink:
    Panel Admin → Iklan → **Buat preset 3 penyedia** (bila belum) →
