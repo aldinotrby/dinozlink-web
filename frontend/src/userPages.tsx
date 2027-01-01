@@ -1090,7 +1090,7 @@ export function RulesPage() {
         'Klik kandidat: pengunjung asli yang menyelesaikan seluruh halaman perantara dan lolos anti-fraud. Ini belum uang.',
         'Klik terverifikasi dan earning masuk saldo pending setelah tahap validasi periode selesai, biasanya H+1.',
         'Sebagian klik dapat tidak lolos validasi apabila terdeteksi aktivitas pengeklik yang curang atau tidak wajar, sehingga klik tersebut tidak masuk saldo.',
-        'Tarif member Rp35 per klik terverifikasi (CPM Rp35.000). Klik kandidat yang tidak lolos validasi tidak menghasilkan earning.',
+        'Tarif member Rp35 per klik terverifikasi (CPM Rp35.000) berlaku sama untuk trafik dari negara mana pun. Klik kandidat yang tidak lolos validasi tidak menghasilkan earning.',
         'Earning dari klik yang terbukti curang dapat dibatalkan, termasuk yang sudah masuk saldo pending.',
       ],
     },

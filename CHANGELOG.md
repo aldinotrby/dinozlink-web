@@ -4,6 +4,24 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.6.3] - 2027-01-01
+
+Keterangan negara pada tarif member.
+
+### Diubah
+
+- Landing bagian Tarif Member & Pembayaran kini menampilkan baris
+  **Negara berlaku: Semua negara**.
+- CPM Rp35.000 (Rp35 per klik valid) ditegaskan berlaku sama untuk
+  trafik dari negara mana pun, di landing, FAQ, Syarat Layanan,
+  kebijakan pembayaran, dan Persyaratan & Aturan member.
+- Aturan validasi, CPM, dan minimum withdrawal Rp50.000 tidak berubah.
+
+### Catatan upgrade
+
+Jalankan `git pull origin main`, lalu restart backend dan frontend.
+Tidak ada migration baru.
+
 ## [1.6.2] - 2027-01-01
 
 Aturan rekonsiliasi final dan penjelasan klik tidak lolos validasi.
