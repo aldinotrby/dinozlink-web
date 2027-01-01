@@ -58,11 +58,12 @@ return [
         'article_3_seconds' => '15',
         'final_countdown_seconds' => '5',
         // Rekonsiliasi pendapatan iklan agregat (lihat
-        // docs/REVENUE_RECONCILIATION.md). Ambang dalam IDR per klik
-        // kandidat: rata-rata pendapatan provider >= ambang valid
-        // target pendapatan per klik disetujui; pool di bawah target
-        // diproses kuota proporsional, minimal 1 klik bila pool positif.
-        'reconciliation_valid_threshold_idr' => '60',
+        // docs/REVENUE_RECONCILIATION.md). Rata-rata pool > Rp35/klik
+        // kandidat menyetujui semua klik. Rata-rata <= Rp35 memakai
+        // kuota floor(total pool / Rp70), minimal 1 klik bila pool
+        // positif, dibagi proporsional per member.
+        'reconciliation_valid_threshold_idr' => '35',
+        'reconciliation_partial_divisor_idr' => '70',
         'publisher_revenue_share_percent' => '70',
         'reconciliation_include_landing' => '0',
         'scroll_required' => '1',

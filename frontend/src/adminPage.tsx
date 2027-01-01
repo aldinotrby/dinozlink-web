@@ -2401,7 +2401,8 @@ function SettingsSection({
     article_2_seconds: '15',
     article_3_seconds: '15',
     final_countdown_seconds: '5',
-    reconciliation_valid_threshold_idr: '60',
+    reconciliation_valid_threshold_idr: '35',
+    reconciliation_partial_divisor_idr: '70',
     publisher_revenue_share_percent: '70',
     reconciliation_include_landing: '0',
     ...initial,
@@ -2432,7 +2433,8 @@ function SettingsSection({
           article_2_seconds: Number(settings.article_2_seconds ?? 15),
           article_3_seconds: Number(settings.article_3_seconds ?? 15),
           final_countdown_seconds: Number(settings.final_countdown_seconds ?? 5),
-          reconciliation_valid_threshold_idr: Number(settings.reconciliation_valid_threshold_idr ?? 60),
+          reconciliation_valid_threshold_idr: Number(settings.reconciliation_valid_threshold_idr ?? 35),
+          reconciliation_partial_divisor_idr: Number(settings.reconciliation_partial_divisor_idr ?? 70),
           publisher_revenue_share_percent: Number(settings.publisher_revenue_share_percent ?? 70),
           reconciliation_include_landing: isOn(settings.reconciliation_include_landing) ? '1' : '0',
           scroll_required: isOn(settings.scroll_required) ? '1' : '0',
@@ -2502,8 +2504,8 @@ function SettingsSection({
             Tarif bawaan {formatIdr(35000)} berarti member menerima {formatIdr(35)}/klik valid; sisanya bagian platform.
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-            Kredit member adalah nilai terkecil antara CPM ÷ 1.000 dan bagian publisher dari target pendapatan per klik disetujui.
-            Pool positif di bawah target diproses dengan kuota sebagian proporsional, minimal 1 klik, bukan ditolak semua.
+            Tarif bawaan member tetap Rp35 untuk setiap klik yang disetujui.
+            Rata-rata pool di atas Rp35/klik menyetujui semua klik; rata-rata Rp35 atau lebih rendah memakai kuota sebagian proporsional floor(pool / Rp70), minimal 1 klik bila pool positif.
           </p>
         </div>
 
@@ -2517,14 +2519,16 @@ function SettingsSection({
         {numberField('duplicate_window_hours', 'Jendela duplikat visitor (jam)', 'Kunjungan berulang dari visitor yang sama dalam jendela ini tidak menjadi klik kandidat lagi.', { min: 1, max: 720 })}
 
         <div className="rounded-3xl border border-cyan-200 bg-cyan-50 p-4 dark:border-cyan-400/20 dark:bg-cyan-400/10 md:col-span-2">
-          <h3 className="font-black text-slate-950 dark:text-white">Target rekonsiliasi pendapatan provider</h3>
+          <h3 className="font-black text-slate-950 dark:text-white">Aturan rekonsiliasi pendapatan provider</h3>
           <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
-            Total pool harian dibagi target ini untuk menentukan kuota klik yang disetujui di tab Rekonsiliasi.
-            Bila rata-rata mencapai target semua kandidat disetujui; bila pool positif di bawah target kuota dibagi proporsional per member.
+            Rata-rata pool di atas ambang persetujuan penuh menyetujui semua klik kandidat. Bila rata-rata
+            sama dengan atau di bawah ambang, kuota adalah floor(total pool / pembagi kuota sebagian),
+            minimal 1 klik selama pool positif, dibagi proporsional per member. Pool Rp0 berarti kuota 0.
           </p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
-            {numberField('reconciliation_valid_threshold_idr', 'Target pendapatan (Rp/klik disetujui)', 'Pool ÷ target = kuota disetujui. Bawaan Rp60.', { min: 0, step: 'any' })}
-            {numberField('publisher_revenue_share_percent', 'Bagian publisher (%)', 'Persentase target per klik yang menjadi batas kredit member. Bawaan 70%.', { min: 0, max: 100, step: 'any' })}
+            {numberField('reconciliation_valid_threshold_idr', 'Ambang semua disetujui (Rp/klik kandidat)', 'Rata-rata pool harus di atas nilai ini agar semua klik disetujui. Bawaan Rp35.', { min: 0, step: 'any' })}
+            {numberField('reconciliation_partial_divisor_idr', 'Pembagi kuota sebagian (Rp)', 'Kuota sebagian = floor(total pool / nilai ini). Bawaan Rp70.', { min: 0, step: 'any' })}
+            {numberField('publisher_revenue_share_percent', 'Bagian publisher (%)', 'Persentase untuk batas kredit member pada tarif khusus. Bawaan 70%; tarif bawaan tetap Rp35/klik disetujui.', { min: 0, max: 100, step: 'any' })}
           </div>
           <div className="mt-4">
             <Toggle
