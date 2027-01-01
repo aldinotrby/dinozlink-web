@@ -91,6 +91,34 @@ Aturan slot:
 6. Klik pratinjau untuk memastikan iklan tampil, lalu uji alur shortlink
    dari awal sampai halaman final.
 
+## Preset 3 penyedia per artikel
+
+Panel Admin -> Iklan menyediakan tombol **Buat preset 3 penyedia** yang
+membuat 12 slot nonaktif siap tempel script, tanpa popunder:
+
+| Placement | Slot preset |
+| --- | --- |
+| Artikel 1 | Monetag Vignette, HilltopAds In-Page Push, Adsterra Native |
+| Artikel 2 | Adsterra Social Bar, Monetag In-Page Push, HilltopAds Banner |
+| Artikel 3 | HilltopAds In-Page Push, Adsterra Interstitial, Monetag Native |
+| Final | Monetag In-Page Push (satu slot ringan, tidak menutup tombol tujuan) |
+| Landing | Adsterra Native, Monetag Banner |
+
+- Tiap artikel berisi 3 penyedia berbeda dengan jenis iklan berbeda;
+  penyedia dirotasi antarartikel agar frequency cap tidak cepat habis.
+- Preset idempotent: klik lagi tidak menggandakan dan tidak menimpa
+  slot/script yang sudah ada; hasilnya dilaporkan dibuat/dilewati dan
+  tercatat di audit log.
+- Slot preset berisi kode placeholder dan **tidak bisa diaktifkan**
+  sebelum admin menempel script asli penyedia menggantikan placeholder
+  (ditegakkan backend). Placeholder juga tidak pernah dirender ke
+  pengunjung.
+- Catatan tiap slot berisi langkah mengambil script di dashboard
+  penyedia serta peringatan frequency cap, label iklan, dan jarak aman
+  dari tombol.
+- Panduan daftar Adsterra: [ADSTERRA_SIGNUP.md](ADSTERRA_SIGNUP.md).
+  Urutan go-live: [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md).
+
 ## Artikel
 
 Admin mengelola artikel tahap 1-3 di **Panel Admin -> Artikel**: judul,

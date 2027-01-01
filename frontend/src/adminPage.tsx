@@ -39,6 +39,7 @@ import type {
   AdPlacement,
   AdPosition,
   AdRenderMode,
+  AdPresetItem,
   AdSlot,
   AdType,
   AdminEarning,
@@ -946,6 +947,8 @@ const AD_TYPES: Array<{ id: AdType; label: string }> = [
   { id: 'native', label: 'Native banner' },
   { id: 'social_bar', label: 'Social bar' },
   { id: 'vignette', label: 'Vignette (layar penuh)' },
+  { id: 'in_page_push', label: 'In-Page Push' },
+  { id: 'interstitial', label: 'Interstitial' },
   { id: 'popunder', label: 'Popunder' },
   { id: 'direct_link', label: 'Direct link' },
   { id: 'iframe', label: 'Iframe' },
@@ -1005,12 +1008,16 @@ function AdsSection({ notify, refreshOverview }: SectionProps) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [preset, setPreset] = useState<AdPresetItem[]>([])
+  const [creatingPreset, setCreatingPreset] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const response = await api<AdSlot[]>('/api/admin/ad-slots')
       setSlots(response.data)
+      const meta = response.meta as { preset?: AdPresetItem[] } | undefined
+      setPreset(meta?.preset ?? [])
     } catch (err) {
       notify(errMsg(err, 'Slot iklan gagal dimuat.'), true)
     } finally {
@@ -1116,7 +1123,31 @@ function AdsSection({ notify, refreshOverview }: SectionProps) {
     }
   }
 
+  async function createPreset() {
+    setCreatingPreset(true)
+    try {
+      const response = await api<{ created_count: number; skipped_count: number }>('/api/admin/ad-slots/preset', {
+        method: 'POST',
+        body: jsonBody({}),
+      })
+      notify(
+        response.message ??
+          `Preset dibuat: ${response.data.created_count} slot baru, ${response.data.skipped_count} dilewati.`,
+      )
+      await load()
+      await refreshOverview()
+    } catch (err) {
+      notify(errMsg(err, 'Preset iklan gagal dibuat.'), true)
+    } finally {
+      setCreatingPreset(false)
+    }
+  }
+
   async function toggleActive(slot: AdSlot) {
+    if (!slot.is_active && slot.is_placeholder) {
+      notify('Slot preset belum bisa diaktifkan: klik Edit, tempel script asli penyedia menggantikan placeholder, lalu aktifkan.', true)
+      return
+    }
     const activeCount = slots.filter((item) => item.placement === slot.placement && item.is_active).length
     if (!slot.is_active && activeCount >= MAX_ACTIVE_PER_PLACEMENT) {
       const proceed = window.confirm(
@@ -1191,6 +1222,68 @@ function AdsSection({ notify, refreshOverview }: SectionProps) {
           </div>
         </div>
 
+        <div className="mt-5 rounded-3xl border border-cyan-200 bg-cyan-50 p-4 dark:border-cyan-400/20 dark:bg-cyan-400/10">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="font-black text-slate-950 dark:text-white">Preset 3 penyedia per artikel</h3>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+                Satu klik membuat 12 slot nonaktif siap tempel script: tiap artikel berisi Monetag, HilltopAds, dan
+                Adsterra dengan jenis iklan berbeda, tanpa popunder. Slot yang sudah ada tidak ditimpa, dan slot
+                preset tidak bisa diaktifkan sebelum script asli ditempel.
+              </p>
+            </div>
+            <button className={primaryButtonClass} disabled={creatingPreset} onClick={() => void createPreset()}>
+              <Plus className="h-4 w-4" /> {creatingPreset ? 'Membuat preset...' : 'Buat preset 3 penyedia'}
+            </button>
+          </div>
+          {preset.length > 0 && (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {PLACEMENTS.map((placementItem) => {
+                const items = preset.filter((item) => item.placement === placementItem.id)
+                if (items.length === 0) return null
+                return (
+                  <div key={placementItem.id} className="rounded-2xl bg-white p-3 dark:bg-white/5">
+                    <p className="text-sm font-extrabold text-slate-950 dark:text-white">{placementItem.label}</p>
+                    <ul className="mt-2 space-y-1.5">
+                      {items.map((item) => (
+                        <li key={item.name} className="flex items-center justify-between gap-2 text-xs">
+                          <span className="min-w-0 truncate font-bold text-slate-600 dark:text-slate-300">
+                            {item.platform} · {adTypeLabel(item.ad_type)}
+                          </span>
+                          <Badge
+                            tone={
+                              item.status === 'active'
+                                ? 'green'
+                                : item.status === 'filled'
+                                  ? 'cyan'
+                                  : item.status === 'awaiting_script'
+                                    ? 'sky'
+                                    : 'slate'
+                            }
+                          >
+                            {item.status === 'active'
+                              ? 'Aktif'
+                              : item.status === 'filled'
+                                ? 'Script terisi'
+                                : item.status === 'awaiting_script'
+                                  ? 'Menunggu script'
+                                  : 'Belum dibuat'}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          <p className="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">
+            Cara pakai: buat preset, lalu di tiap slot klik Edit, tempel script asli dari dashboard penyedia
+            menggantikan placeholder, simpan, dan aktifkan. Script asli baru menghasilkan uang setelah domain
+            produksi terverifikasi di penyedia.
+          </p>
+        </div>
+
         <div className="scrollbar-thin mt-5 flex gap-2 overflow-x-auto pb-1">
           {PLACEMENTS.map((item) => {
             const count = counts.get(item.id) ?? { active: 0, total: 0 }
@@ -1242,7 +1335,10 @@ function AdsSection({ notify, refreshOverview }: SectionProps) {
                       {slot.platform} · {adTypeLabel(slot.ad_type)} · Posisi {adPositionLabel(slot.position)}
                     </p>
                   </div>
-                  <Badge tone={slot.is_active ? 'green' : 'slate'}>{slot.is_active ? 'Aktif' : 'Nonaktif'}</Badge>
+                  <div className="flex flex-wrap gap-1.5">
+                    {slot.is_placeholder && <Badge tone="sky">Belum ada script</Badge>}
+                    <Badge tone={slot.is_active ? 'green' : 'slate'}>{slot.is_active ? 'Aktif' : 'Nonaktif'}</Badge>
+                  </div>
                 </div>
                 <p className="mt-2 text-xs font-bold text-slate-500 dark:text-slate-400">
                   Mode: {slot.render_mode === 'page_script' ? 'Script halaman' : 'Iframe terisolasi'} · Urutan {slot.sort_order}
