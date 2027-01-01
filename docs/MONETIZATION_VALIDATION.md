@@ -2,8 +2,10 @@
 
 > **Status:** riset meja (*desk research*) awal. **Pembaruan v1.2.1:**
 > tarif member yang dipasang adalah CPM Rp35.000 per 1.000 klik valid
-> hasil rekonsiliasi (Rp35/klik), dengan ambang gross valid ≥ Rp60/klik,
-> tolak < Rp50/klik, dan kredit dibatasi 70% pendapatan provider.
+> hasil rekonsiliasi (Rp35/klik). **Pembaruan v1.6.0:** target gross
+> Rp60 per klik disetujui; pool positif di bawah target menyetujui
+> kuota proporsional `floor(pool/Rp60)` minimal 1 klik, bukan menolak
+> semua, dan kredit dibatasi 70% pendapatan per klik disetujui (target sebagai lantai).
 > Angka break-even historis di bawah tetap konteks riset, bukan tarif aktif.
 > **Tanggal akses sumber:** 26 Desember 2026.
 > **Ruang lingkup:** trafik halaman perantara (*interstitial/countdown*) shortlink

@@ -39,7 +39,7 @@ class RevenueReconciliationTest extends TestCase
         $this->assertSame('15', $settings['article_3_seconds']);
         $this->assertSame('5', $settings['final_countdown_seconds']);
         $this->assertSame('60', $settings['reconciliation_valid_threshold_idr']);
-        $this->assertSame('50', $settings['reconciliation_reject_threshold_idr']);
+        $this->assertArrayNotHasKey('reconciliation_reject_threshold_idr', $settings->all());
         $this->assertSame('70', $settings['publisher_revenue_share_percent']);
         $this->assertSame('0', $settings['reconciliation_include_landing']);
 
@@ -57,10 +57,14 @@ class RevenueReconciliationTest extends TestCase
             'publisher_revenue_share_percent' => 101,
         ])->assertUnprocessable()->assertJsonValidationErrors('publisher_revenue_share_percent');
 
-        // Ambang tolak tidak boleh melewati ambang valid.
+        // Pengaturan ambang tolak lama tidak lagi dipakai aturan kuota.
         $this->actingAs($admin)->patchJson('/api/admin/settings', [
             'reconciliation_reject_threshold_idr' => 70,
-        ])->assertUnprocessable()->assertJsonValidationErrors('reconciliation_reject_threshold_idr');
+        ])->assertOk();
+        $this->assertDatabaseMissing('settings', [
+            'key' => 'reconciliation_reject_threshold_idr',
+            'value' => '70',
+        ]);
     }
 
     public function test_member_cpm_migration_updates_old_sample_but_preserves_custom(): void
@@ -203,7 +207,8 @@ class RevenueReconciliationTest extends TestCase
 
         $this->actingAs($admin)->getJson('/api/admin/reconciliation')->assertOk()
             ->assertJsonPath('data.periods.0.date', $date)
-            ->assertJsonPath('data.periods.0.status', 'approved')
+            ->assertJsonPath('data.periods.0.status', 'awaiting_process')
+            ->assertJsonPath('data.periods.0.preview_status', 'approved')
             ->assertJsonPath('data.periods.0.average_revenue_per_click_idr', '60.000000')
             ->assertJsonPath('data.summary.api_status', 'api_not_connected');
 
@@ -233,7 +238,7 @@ class RevenueReconciliationTest extends TestCase
         $this->assertSame(2, WalletTransaction::query()->where('type', 'earning_pending')->count());
     }
 
-    public function test_member_cpm_35000_pays_35_at_gross_60_89_and_approved_50(): void
+    public function test_member_cpm_35000_pays_35_at_gross_60_89_and_positive_pool_50(): void
     {
         $admin = User::factory()->admin()->create();
         $owner = User::factory()->create();
@@ -248,17 +253,17 @@ class RevenueReconciliationTest extends TestCase
             $this->assertSame('35.000000', (string) $earning->fresh()->amount);
         }
 
-        $heldDate = '2026-12-12';
-        $held = $this->makeCandidate($owner, $heldDate);
-        $this->makeReport($heldDate, '50');
-        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', ['date' => $heldDate])
-            ->assertOk()->assertJsonPath('data.status', 'held');
-        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', [
-            'date' => $heldDate, 'decision' => 'approve',
-        ])->assertOk()
+        // Satu kandidat dengan pool positif Rp50 tetap disetujui minimal
+        // 1 klik dan menerima tarif tetap Rp35, bukan ditolak/ditahan.
+        $partialDate = '2026-12-12';
+        $partial = $this->makeCandidate($owner, $partialDate);
+        $this->makeReport($partialDate, '50');
+        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', ['date' => $partialDate])
+            ->assertOk()
             ->assertJsonPath('data.status', 'approved')
+            ->assertJsonPath('data.approved_quota_count', 1)
             ->assertJsonPath('data.credit_per_click_idr', '35.000000');
-        $this->assertSame('35.000000', (string) $held->fresh()->amount);
+        $this->assertSame('35.000000', (string) $partial->fresh()->amount);
     }
 
     public function test_credit_is_capped_by_publisher_share_of_average(): void
@@ -289,64 +294,141 @@ class RevenueReconciliationTest extends TestCase
         ]);
     }
 
-    public function test_average_below_50_rejects_without_credit(): void
+    public function test_pool_4000_for_100_candidates_approves_66_proportionally(): void
     {
         $admin = User::factory()->admin()->create();
-        $owner = User::factory()->create();
+        $members = [
+            [User::factory()->create(), 50, 33],
+            [User::factory()->create(), 30, 20],
+            [User::factory()->create(), 20, 13],
+        ];
         $date = '2026-12-22';
-        $earning = $this->makeCandidate($owner, $date);
-        $this->makeReport($date, '49.99');
+        foreach ($members as [$member, $count]) {
+            for ($i = 0; $i < $count; $i++) {
+                $this->makeCandidate($member, $date);
+            }
+        }
+        $this->makeReport($date, '4000');
 
+        $preview = $this->actingAs($admin)->getJson('/api/admin/reconciliation')
+            ->assertOk()
+            ->assertJsonPath('data.periods.0.status', 'awaiting_process')
+            ->assertJsonPath('data.periods.0.preview_status', 'partially_approved')
+            ->assertJsonPath('data.periods.0.is_processed', false)
+            ->assertJsonPath('data.periods.0.pool_revenue_idr', '4000.000000')
+            ->assertJsonPath('data.periods.0.candidate_count', 100)
+            ->assertJsonPath('data.periods.0.average_revenue_per_click_idr', '40.000000')
+            ->assertJsonPath('data.periods.0.approved_quota_count', 66)
+            ->assertJsonPath('data.periods.0.rejected_count', 34)
+            ->assertJsonPath('data.periods.0.credit_per_click_idr', '35.000000')
+            ->assertJsonPath('data.periods.0.total_credit_idr', '2310.000000');
+        $breakdown = collect($preview->json('data.periods.0.member_breakdown'));
+        foreach ($members as [$member, $candidateCount, $quota]) {
+            $row = $breakdown->firstWhere('user_id', $member->public_id);
+            $this->assertSame($candidateCount, $row['candidate_count']);
+            $this->assertSame($quota, $row['approved_quota_count']);
+            $this->assertSame($candidateCount - $quota, $row['rejected_count']);
+        }
+
+        $publicId = $this->actingAs($admin)
+            ->postJson('/api/admin/reconciliation/process', ['date' => $date])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'partially_approved')
+            ->assertJsonPath('data.candidate_count', 100)
+            ->assertJsonPath('data.approved_quota_count', 66)
+            ->assertJsonPath('data.approved_count', 66)
+            ->assertJsonPath('data.rejected_count', 34)
+            ->assertJsonPath('data.held_count', 0)
+            ->json('data.id');
+
+        foreach ($members as [$member, $candidateCount, $quota]) {
+            $this->assertSame($quota, EarningRecord::query()
+                ->where('user_id', $member->id)->where('status', 'estimated')->count());
+            $this->assertSame($candidateCount - $quota, EarningRecord::query()
+                ->where('user_id', $member->id)->where('status', 'reconciliation_rejected')->count());
+            $this->assertDatabaseHas('wallets', [
+                'user_id' => $member->id,
+                'pending_balance' => number_format($quota * 35, 6, '.', ''),
+            ]);
+        }
+        $this->assertSame(66, WalletTransaction::query()->where('type', 'earning_pending')->count());
+
+        // Idempotent: proses ulang tidak mengkredit lagi.
         $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', ['date' => $date])
-            ->assertOk()->assertJsonPath('data.status', 'rejected');
+            ->assertOk()->assertJsonPath('data.status', 'partially_approved');
+        $this->assertSame(66, WalletTransaction::query()->where('type', 'earning_pending')->count());
 
-        $earning->refresh();
-        $this->assertSame('reconciliation_rejected', $earning->status);
-        $this->assertNotEmpty($earning->rejection_reason);
-        $this->assertSame(1, ShortlinkEvent::query()->where('status', 'reconciliation_rejected')->count());
-        $this->assertSame(0, WalletTransaction::query()->count());
+        // Reverse mengembalikan semua kandidat dan menarik kredit pending.
+        $this->actingAs($admin)->postJson("/api/admin/reconciliation/{$publicId}/reverse")
+            ->assertOk()->assertJsonPath('data.status', 'reversed');
+        $this->assertSame(100, EarningRecord::query()->where('status', 'awaiting_reconciliation')->count());
+        $this->assertSame(66, WalletTransaction::query()
+            ->where('type', 'earning_reconciliation_reversal')->count());
+        foreach ($members as [$member]) {
+            $this->assertDatabaseHas('wallets', [
+                'user_id' => $member->id,
+                'pending_balance' => '0.000000',
+            ]);
+        }
 
-        $this->actingAs($admin)->getJson('/api/admin/overview')->assertOk()
-            ->assertJsonPath('data.summary.reconciliation_rejected_count', 1)
-            ->assertJsonPath('data.summary.candidate_earnings_count', 0);
+        // Proses ulang setelah reverse menghasilkan kuota yang sama sekali lagi.
+        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', ['date' => $date])
+            ->assertOk()->assertJsonPath('data.approved_quota_count', 66);
+        $this->assertSame(66, EarningRecord::query()->where('status', 'estimated')->count());
     }
 
-    public function test_average_50_to_59_is_held_until_manual_decision(): void
+    public function test_pool_7000_for_100_candidates_approves_all(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $owner = User::factory()->create();
+        $date = '2026-12-23';
+        for ($i = 0; $i < 100; $i++) {
+            $this->makeCandidate($owner, $date);
+        }
+        $this->makeReport($date, '7000');
+
+        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', ['date' => $date])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'approved')
+            ->assertJsonPath('data.approved_quota_count', 100)
+            ->assertJsonPath('data.rejected_count', 0)
+            ->assertJsonPath('data.credit_per_click_idr', '35.000000');
+        $this->assertDatabaseHas('wallets', [
+            'user_id' => $owner->id,
+            'pending_balance' => '3500.000000',
+        ]);
+    }
+
+    public function test_small_positive_pool_approves_at_least_one_and_zero_pool_approves_none(): void
     {
         $admin = User::factory()->admin()->create();
         $owner = User::factory()->create();
 
-        // Rata-rata Rp55: ditahan, earning tetap awaiting, tanpa kredit.
-        $heldDate = '2026-12-23';
-        $held = $this->makeCandidate($owner, $heldDate);
-        $this->makeReport($heldDate, '55');
-        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', ['date' => $heldDate])
+        $smallDate = '2026-12-24';
+        $this->makeCandidate($owner, $smallDate);
+        $this->makeCandidate($owner, $smallDate);
+        $this->makeReport($smallDate, '1');
+        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', ['date' => $smallDate])
             ->assertOk()
-            ->assertJsonPath('data.status', 'held')
-            ->assertJsonPath('data.held_count', 1);
-        $this->assertSame('awaiting_reconciliation', $held->fresh()->status);
-        $this->assertSame(0, WalletTransaction::query()->count());
+            ->assertJsonPath('data.status', 'partially_approved')
+            ->assertJsonPath('data.approved_quota_count', 1)
+            ->assertJsonPath('data.rejected_count', 1);
+        $this->assertSame(1, EarningRecord::query()
+            ->whereDate('reconciliation_date', $smallDate)
+            ->where('status', 'estimated')->count());
 
-        // Keputusan manual approve menggerakkannya.
-        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', [
-            'date' => $heldDate, 'decision' => 'approve',
-        ])->assertOk()->assertJsonPath('data.status', 'approved');
-        $this->assertSame('estimated', $held->fresh()->status);
-        $this->assertDatabaseHas('wallets', [
-            'user_id' => $owner->id,
-            'pending_balance' => '35.000000',
-        ]);
-
-        // Pita tahan lain diputuskan manual reject.
-        $rejectDate = '2026-12-24';
-        $rejected = $this->makeCandidate($owner, $rejectDate);
-        $this->makeReport($rejectDate, '50');
-        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', ['date' => $rejectDate])
-            ->assertOk()->assertJsonPath('data.status', 'held');
-        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', [
-            'date' => $rejectDate, 'decision' => 'reject',
-        ])->assertOk()->assertJsonPath('data.status', 'rejected');
-        $this->assertSame('reconciliation_rejected', $rejected->fresh()->status);
+        $zeroDate = '2026-12-25';
+        $this->makeCandidate($owner, $zeroDate);
+        $this->makeCandidate($owner, $zeroDate);
+        $this->makeReport($zeroDate, '0');
+        $this->actingAs($admin)->postJson('/api/admin/reconciliation/process', ['date' => $zeroDate])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'rejected')
+            ->assertJsonPath('data.approved_quota_count', 0)
+            ->assertJsonPath('data.rejected_count', 2);
+        $this->assertSame(0, EarningRecord::query()
+            ->whereDate('reconciliation_date', $zeroDate)
+            ->where('status', 'estimated')->count());
     }
 
     public function test_no_reports_means_awaiting_reports_and_landing_pool_is_opt_in(): void

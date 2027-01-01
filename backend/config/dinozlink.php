@@ -60,9 +60,9 @@ return [
         // Rekonsiliasi pendapatan iklan agregat (lihat
         // docs/REVENUE_RECONCILIATION.md). Ambang dalam IDR per klik
         // kandidat: rata-rata pendapatan provider >= ambang valid
-        // disetujui, < ambang tolak ditolak, di antaranya ditahan.
+        // target pendapatan per klik disetujui; pool di bawah target
+        // diproses kuota proporsional, minimal 1 klik bila pool positif.
         'reconciliation_valid_threshold_idr' => '60',
-        'reconciliation_reject_threshold_idr' => '50',
         'publisher_revenue_share_percent' => '70',
         'reconciliation_include_landing' => '0',
         'scroll_required' => '1',

@@ -74,8 +74,7 @@ const DEFAULT_CSV_COLUMNS = [
   'notes',
 ]
 
-const HELD_STATUSES = ['held', 'manual_review', 'needs_review', 'review', 'awaiting_decision', 'on_hold']
-const PROCESSED_STATUSES = ['processed', 'approved', 'credited', 'completed', 'done']
+const PROCESSED_STATUSES = ['processed', 'approved', 'partially_approved', 'credited', 'completed', 'done']
 const REJECTED_STATUSES = ['rejected', 'reconciliation_rejected']
 const REVERSED_STATUSES = ['reversed', 'voided']
 
@@ -130,11 +129,11 @@ function planStatusLabel(status: string): { label: string; tone: 'green' | 'sky'
     case 'at_or_above_plan':
       return { label: 'Sesuai/di atas skenario rencana', tone: 'green' }
     case 'above_threshold_below_plan':
-      return { label: 'Lolos ambang, di bawah skenario Rp97', tone: 'sky' }
-    case 'held_zone':
-      return { label: 'Zona tahan Rp50–59', tone: 'sky' }
-    case 'below_reject_threshold':
-      return { label: 'Di bawah ambang tolak', tone: 'red' }
+      return { label: 'Semua disetujui, di bawah skenario Rp97', tone: 'sky' }
+    case 'partial_proportional':
+      return { label: 'Kuota sebagian proporsional', tone: 'sky' }
+    case 'zero_pool':
+      return { label: 'Pool nol', tone: 'red' }
     case 'awaiting_report':
       return { label: 'Menunggu laporan penyedia', tone: 'slate' }
     case 'revenue_without_candidate':
@@ -224,7 +223,6 @@ export function ReconciliationSection({
 
   const settings = data?.settings ?? {}
   const validThreshold = num(settings.reconciliation_valid_threshold_idr, 60)
-  const rejectThreshold = num(settings.reconciliation_reject_threshold_idr, 50)
   const revenueShare = num(settings.publisher_revenue_share_percent, 70)
   const includeLanding = isOn(settings.reconciliation_include_landing)
 
@@ -265,26 +263,21 @@ export function ReconciliationSection({
     return hasValue(period.id) && PROCESSED_STATUSES.includes(normStatus(period.status)) ? (period.id ?? null) : null
   }
 
-  function processPeriod(period: ReconciliationPeriod, decision?: 'approve' | 'reject') {
+  function processPeriod(period: ReconciliationPeriod) {
     const day = formatDay(period.date)
-    const question =
-      decision === 'approve'
-        ? `Setujui manual rekonsiliasi ${day}? Rata-rata ${formatIdr(num(period.average_per_click_idr))}/klik berada di zona abu-abu (${formatIdr(rejectThreshold)}–${formatIdr(validThreshold)}). Klik kandidat hari itu akan dikreditkan ke saldo pending member.`
-        : decision === 'reject'
-          ? `Tolak manual rekonsiliasi ${day}? Klik kandidat hari itu ditandai ditolak rekonsiliasi dan tidak menghasilkan earning.`
-          : `Proses rekonsiliasi ${day}? Pendapatan agregat provider dibagi rata ke ${formatNumber(num(period.candidate_count))} klik kandidat, lalu bagian publisher ${formatNumber(revenueShare)}% dikreditkan ke saldo pending member bila lolos ambang.`
+    const quota = num(period.approved_quota_count ?? period.approved_count)
+    const candidates = num(period.candidate_count)
+    const question = `Proses rekonsiliasi ${day}? Pool ${formatIdr(num(period.pool_revenue_idr ?? period.total_revenue_idr))} untuk ${formatNumber(candidates)} klik kandidat (rata-rata ${formatIdr(num(period.average_revenue_per_click_idr ?? period.average_per_click_idr))}/klik). Kuota ${formatNumber(quota)} klik disetujui proporsional per member dan dikreditkan ${formatIdr(num(period.credit_per_click_idr))}/klik ke saldo pending; ${formatNumber(Math.max(0, candidates - quota))} klik sisanya tidak lolos periode ini.`
     if (!window.confirm(question)) return
     void run(
-      `process-${period.date}-${decision ?? 'auto'}`,
+      `process-${period.date}`,
       async () => {
         await api('/api/admin/reconciliation/process', {
           method: 'POST',
-          body: jsonBody(decision ? { date: period.date, decision } : { date: period.date }),
+          body: jsonBody({ date: period.date }),
         })
       },
-      decision === 'reject'
-        ? `Rekonsiliasi ${day} ditolak manual.`
-        : `Rekonsiliasi ${day} diproses.`,
+      `Rekonsiliasi ${day} diproses dengan kuota ${formatNumber(quota)} klik.`,
       'Proses rekonsiliasi gagal.',
     )
   }
@@ -469,16 +462,20 @@ export function ReconciliationSection({
 
   function thresholdResult(period: ReconciliationPeriod): { label: string; tone: 'green' | 'sky' | 'red' | 'slate' } {
     const status = normStatus(period.status)
-    if (PROCESSED_STATUSES.includes(status)) return { label: 'Lolos — sudah dikreditkan', tone: 'green' }
-    if (REJECTED_STATUSES.includes(status)) return { label: 'Ditolak rekonsiliasi', tone: 'red' }
+    const quota = num(period.approved_quota_count ?? period.approved_count)
+    const candidates = num(period.candidate_count)
+    if (period.is_processed && status === 'partially_approved') return { label: `Sebagian disetujui (${formatNumber(quota)}/${formatNumber(candidates)})`, tone: 'sky' }
+    if (period.is_processed && PROCESSED_STATUSES.includes(status)) return { label: 'Semua disetujui — sudah dikreditkan', tone: 'green' }
+    if (period.is_processed && REJECTED_STATUSES.includes(status)) return { label: 'Pool nol — tidak ada kuota', tone: 'red' }
     if (REVERSED_STATUSES.includes(status)) return { label: 'Dibalikkan (reverse)', tone: 'slate' }
-    if (!hasValue(period.average_per_click_idr) || num(period.report_count) === 0) {
+    if (num(period.reports_count ?? period.report_count) === 0) {
       return { label: 'Belum ada laporan provider', tone: 'slate' }
     }
-    const average = num(period.average_per_click_idr)
-    if (average >= validThreshold) return { label: `Lolos (≥ ${formatIdr(validThreshold)}/klik)`, tone: 'green' }
-    if (average < rejectThreshold) return { label: `Di bawah ambang tolak (< ${formatIdr(rejectThreshold)}/klik)`, tone: 'red' }
-    return { label: `Zona abu-abu ${formatIdr(rejectThreshold)}–${formatIdr(validThreshold)} — keputusan manual`, tone: 'sky' }
+    if (num(period.pool_revenue_idr ?? period.total_revenue_idr) <= 0) {
+      return { label: 'Pool nol — tidak ada kuota', tone: 'red' }
+    }
+    if (quota >= candidates && candidates > 0) return { label: `Semua disetujui (${formatNumber(quota)}/${formatNumber(candidates)})`, tone: 'green' }
+    return { label: `Kuota sebagian (${formatNumber(quota)}/${formatNumber(candidates)})`, tone: 'sky' }
   }
 
   const revenuePreviewIdr = num(reportForm.revenue_amount) * num(reportForm.exchange_rate_idr, 1)
@@ -499,17 +496,17 @@ export function ReconciliationSection({
                 belum earning dan belum masuk saldo siapa pun.
               </p>
               <p>
-                Laporan provider untuk hari ini biasanya baru tersedia <strong>besok (H+1)</strong>. Setelah laporan
-                diinput di sini, pool pendapatan hari itu dibagi rata ke seluruh klik kandidat hari tersebut. Rata-rata
-                per klik dibandingkan dengan ambang: <strong>≥ {formatIdr(validThreshold)}</strong> lolos,{' '}
-                <strong>&lt; {formatIdr(rejectThreshold)}</strong> ditolak, di antaranya ditahan untuk keputusan
-                manual Anda. Bila lolos, bagian publisher <strong>{formatNumber(revenueShare)}%</strong> dikreditkan
-                per klik ke <strong>saldo pending</strong> member; saldo tersedia baru bertambah setelah earning
+                Laporan provider untuk hari ini biasanya baru tersedia <strong>besok (H+1)</strong>. Target pendapatan
+                adalah <strong>{formatIdr(validThreshold)} per klik disetujui</strong>. Bila rata-rata pool mencapai
+                target, semua kandidat disetujui. Bila pool positif tetapi di bawah target, sistem menyetujui{' '}
+                <strong>kuota sebagian secara proporsional per member</strong> (total pool ÷ {formatIdr(validThreshold)},
+                dibulatkan ke bawah, minimal 1 klik), jadi tidak pernah menolak semua klik. Klik dalam kuota
+                dikreditkan ke <strong>saldo pending</strong> member; saldo tersedia baru bertambah setelah earning
                 pending dikonfirmasi.
               </p>
               <p>
                 Placement landing {includeLanding ? 'ikut dihitung' : 'tidak ikut dihitung'} dalam pool rekonsiliasi.
-                Ambang, persentase bagian publisher, dan saklar landing diatur di tab Pengaturan.
+                Target per klik, persentase bagian publisher, dan saklar landing diatur di tab Pengaturan.
               </p>
             </div>
           </div>
@@ -518,21 +515,21 @@ export function ReconciliationSection({
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Ambang lolos"
+          label="Target per klik disetujui"
           value={`${formatIdr(validThreshold)}/klik`}
-          hint="Rata-rata pool per klik kandidat minimal agar otomatis lolos."
+          hint="Rata-rata mencapai target ini berarti semua klik kandidat disetujui."
           icon={<CheckCircle2 className="h-5 w-5" />}
         />
         <StatCard
-          label="Ambang tolak"
-          value={`${formatIdr(rejectThreshold)}/klik`}
-          hint="Di bawah angka ini periode ditolak; di antara kedua ambang ditahan manual."
-          icon={<Ban className="h-5 w-5" />}
+          label="Pool di bawah target"
+          value="Kuota sebagian"
+          hint="Pool positif selalu menyetujui minimal 1 klik; kuota dibagi proporsional per member."
+          icon={<Scale className="h-5 w-5" />}
         />
         <StatCard
           label="Bagian publisher"
           value={`${formatNumber(revenueShare)}%`}
-          hint="Dari rata-rata pendapatan per klik yang dikreditkan ke member."
+          hint="Bagian publisher dari target per klik; tarif bawaan member tetap Rp35/klik dalam kuota."
           icon={<Calculator className="h-5 w-5" />}
         />
         <StatCard
@@ -559,8 +556,8 @@ export function ReconciliationSection({
           <div>
             <h2 className="text-lg font-black text-slate-950 dark:text-white">Periode harian</h2>
             <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-              Satu baris per tanggal: pool pendapatan dari laporan provider, jumlah klik kandidat, rata-rata per klik,
-              hasil ambang, dan kredit yang dibagikan. Periode tanpa laporan belum bisa diproses.
+              Satu baris per tanggal: total pool, klik kandidat, rata-rata per klik, preview kuota disetujui/ditolak,
+              rincian per member, dan kredit yang dibagikan. Periksa preview sebelum menekan Proses.
             </p>
           </div>
           <button className={secondaryButtonClass} onClick={() => void load()} disabled={loading}>
@@ -583,7 +580,7 @@ export function ReconciliationSection({
                   <th className="py-3 pr-4">Pool pendapatan</th>
                   <th className="py-3 pr-4">Klik kandidat</th>
                   <th className="py-3 pr-4">Rata-rata/klik</th>
-                  <th className="py-3 pr-4">Hasil ambang</th>
+                  <th className="py-3 pr-4">Preview kuota</th>
                   <th className="py-3 pr-4">Kredit/klik</th>
                   <th className="py-3 pr-4">Total dikreditkan</th>
                   <th className="py-3 pr-4">Status</th>
@@ -593,45 +590,54 @@ export function ReconciliationSection({
               <tbody className="divide-y divide-slate-100 dark:divide-white/10">
                 {periods.map((period) => {
                   const status = normStatus(period.status)
-                  const held = HELD_STATUSES.includes(status)
-                  const processed = PROCESSED_STATUSES.includes(status)
-                  const final = processed || REJECTED_STATUSES.includes(status) || REVERSED_STATUSES.includes(status)
-                  const hasReport = num(period.report_count) > 0 || hasValue(period.total_revenue_idr)
+                  const processed = period.is_processed === true ||
+                    (num(period.awaiting_count) === 0 && PROCESSED_STATUSES.includes(status))
+                  const final = processed ||
+                    (num(period.awaiting_count) === 0 &&
+                      (REJECTED_STATUSES.includes(status) || REVERSED_STATUSES.includes(status)))
+                  const hasReport = num(period.reports_count ?? period.report_count) > 0
                   const result = thresholdResult(period)
                   const reverseId = processed ? reconciliationIdFor(period) : null
                   return (
                     <tr key={period.date} className="align-top">
                       <td className="py-4 pr-4 font-black text-slate-950 dark:text-white">{formatDay(period.date)}</td>
-                      <td className="py-4 pr-4">{formatNumber(num(period.report_count))} laporan</td>
-                      <td className="py-4 pr-4 font-bold">{hasValue(period.total_revenue_idr) ? formatIdr(num(period.total_revenue_idr)) : '-'}</td>
-                      <td className="py-4 pr-4">{formatNumber(num(period.candidate_count))}</td>
-                      <td className="py-4 pr-4 font-bold">{hasValue(period.average_per_click_idr) ? formatIdr(num(period.average_per_click_idr)) : '-'}</td>
+                      <td className="py-4 pr-4">{formatNumber(num(period.reports_count ?? period.report_count))} laporan</td>
+                      <td className="py-4 pr-4 font-bold">{hasValue(period.pool_revenue_idr ?? period.total_revenue_idr) ? formatIdr(num(period.pool_revenue_idr ?? period.total_revenue_idr)) : '-'}</td>
+                      <td className="py-4 pr-4">
+                        <span className="font-bold">{formatNumber(num(period.candidate_count))}</span>
+                        <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+                          Kuota {formatNumber(num(period.approved_quota_count ?? period.approved_count))} disetujui ·{' '}
+                          {formatNumber(num(period.rejected_count))} ditolak
+                        </span>
+                        {(period.member_breakdown?.length ?? 0) > 0 && (
+                          <details className="mt-2 min-w-56">
+                            <summary className="cursor-pointer text-xs font-black text-cyan-700 dark:text-cyan-300">
+                              Rincian per member
+                            </summary>
+                            <ul className="mt-2 grid gap-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                              {period.member_breakdown?.map((member, memberIndex) => (
+                                <li key={member.user_id ?? member.email ?? memberIndex}>
+                                  <strong>{member.name ?? member.email ?? 'Member'}</strong>: {formatNumber(member.approved_quota_count)}/
+                                  {formatNumber(member.candidate_count)} disetujui, {formatNumber(member.rejected_count)} ditolak
+                                  {hasValue(member.total_credit_idr ?? member.credit_idr) && (
+                                    <> · {formatIdr(num(member.total_credit_idr ?? member.credit_idr))}</>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
+                      </td>
+                      <td className="py-4 pr-4 font-bold">{hasValue(period.average_revenue_per_click_idr ?? period.average_per_click_idr) ? formatIdr(num(period.average_revenue_per_click_idr ?? period.average_per_click_idr)) : '-'}</td>
                       <td className="py-4 pr-4"><Badge tone={result.tone}>{result.label}</Badge></td>
                       <td className="py-4 pr-4">{hasValue(period.credit_per_click_idr) ? formatIdr(num(period.credit_per_click_idr)) : '-'}</td>
-                      <td className="py-4 pr-4 font-bold">{hasValue(period.total_credited_idr) ? formatIdr(num(period.total_credited_idr)) : '-'}</td>
+                      <td className="py-4 pr-4 font-bold">{hasValue(period.total_credit_idr ?? period.total_credited_idr) ? formatIdr(num(period.total_credit_idr ?? period.total_credited_idr)) : '-'}</td>
                       <td className="py-4 pr-4">
                         <Badge tone={statusTone(status || 'pending')}>{status ? statusLabel(status) : 'Menunggu'}</Badge>
                       </td>
                       <td className="py-4">
                         <div className="flex flex-wrap gap-2">
-                          {held ? (
-                            <>
-                              <button
-                                className={primaryButtonClass}
-                                disabled={busy !== ''}
-                                onClick={() => processPeriod(period, 'approve')}
-                              >
-                                <CheckCircle2 className="h-4 w-4" /> Setujui manual
-                              </button>
-                              <button
-                                className={dangerButtonClass}
-                                disabled={busy !== ''}
-                                onClick={() => processPeriod(period, 'reject')}
-                              >
-                                <Ban className="h-4 w-4" /> Tolak manual
-                              </button>
-                            </>
-                          ) : !final ? (
+                          {!final ? (
                             <button
                               className={primaryButtonClass}
                               disabled={busy !== '' || !hasReport}
@@ -650,7 +656,7 @@ export function ReconciliationSection({
                               <RotateCcw className="h-4 w-4" /> Balikkan (reverse)
                             </button>
                           )}
-                          {!final && !held && !hasReport && (
+                          {!final && !hasReport && (
                             <span className="text-xs font-bold text-slate-400">Menunggu laporan H+1</span>
                           )}
                         </div>
@@ -1142,15 +1148,15 @@ export function ReconciliationSection({
                     <div>
                       <p className="font-black text-slate-950 dark:text-white">
                         {formatDay(recordDate(record))}
-                        {hasValue(record.total_credited_idr) && (
+                        {hasValue(record.total_credit_idr ?? record.total_credited_idr) && (
                           <span className="ml-2 text-sm text-cyan-700 dark:text-cyan-300">
-                            {formatIdr(num(record.total_credited_idr))} dikreditkan
+                            {formatIdr(num(record.total_credit_idr ?? record.total_credited_idr))} dikreditkan
                           </span>
                         )}
                       </p>
                       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                        {formatNumber(num(record.candidate_count))} klik kandidat
-                        {hasValue(record.average_per_click_idr) && <> · rata-rata {formatIdr(num(record.average_per_click_idr))}/klik</>}
+                        {formatNumber(num(record.candidate_count))} klik kandidat · kuota {formatNumber(num(record.approved_quota_count ?? record.approved_count))} disetujui · {formatNumber(num(record.rejected_count))} ditolak
+                        {hasValue(record.average_revenue_per_click_idr ?? record.average_per_click_idr) && <> · rata-rata {formatIdr(num(record.average_revenue_per_click_idr ?? record.average_per_click_idr))}/klik</>}
                         {hasValue(record.credit_per_click_idr) && <> · kredit {formatIdr(num(record.credit_per_click_idr))}/klik</>}
                         {record.processed_at && <> · diproses {formatDate(record.processed_at)}</>}
                         {record.reversed_at && <> · dibalikkan {formatDate(record.reversed_at)}</>}
@@ -1359,7 +1365,7 @@ function FinanceDashboard({
         <StatCard label="Ditolak / invalid" value={`${formatNumber(finance.traffic.rejected_clicks)} / ${formatNumber(finance.traffic.invalid_clicks)}`} hint={`${formatNumber(finance.traffic.awaiting_clicks)} kandidat masih menunggu laporan.`} icon={<Ban className="h-5 w-5" />} />
         <StatCard label="Impresi penyedia" value={formatNumber(finance.traffic.provider_impressions)} hint={`${formatNumber(finance.traffic.provider_clicks)} klik menurut laporan penyedia.`} icon={<ClipboardList className="h-5 w-5" />} />
         <StatCard label="Pendapatan dilaporkan" value={formatIdr(num(finance.revenue.reported_total_idr))} hint={`Pool klik ${formatIdr(num(finance.revenue.reported_pool_idr))}; landing ${formatIdr(num(finance.revenue.reported_landing_idr))}.`} icon={<Calculator className="h-5 w-5" />} />
-        <StatCard label="Rata-rata / kandidat" value={formatIdr(num(finance.revenue.per_candidate_click_idr))} hint={`Ambang lolos ${formatIdr(num(finance.revenue.valid_threshold_idr))}; skenario rencana ${formatIdr(num(finance.revenue.plan_scenario_per_click_idr))}.`} icon={<Scale className="h-5 w-5" />} />
+        <StatCard label="Rata-rata / kandidat" value={formatIdr(num(finance.revenue.per_candidate_click_idr))} hint={`Target ${formatIdr(num(finance.revenue.target_revenue_per_click_idr ?? finance.revenue.valid_threshold_idr))}/klik disetujui; skenario rencana ${formatIdr(num(finance.revenue.plan_scenario_per_click_idr))}.`} icon={<Scale className="h-5 w-5" />} />
         <StatCard label="Rata-rata / terverifikasi" value={formatIdr(num(finance.revenue.per_verified_click_idr))} hint="Pendapatan pool dibagi klik yang sudah terverifikasi." icon={<Scale className="h-5 w-5" />} />
       </div>
 
@@ -1452,7 +1458,7 @@ function FinanceDashboard({
               <th className="py-3 pr-4">Rata-rata/klik</th>
               <th className="py-3 pr-4">Earning member</th>
               <th className="py-3 pr-4">Margin</th>
-              <th className="py-3">Status ambang</th>
+              <th className="py-3">Status kuota</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-white/10">

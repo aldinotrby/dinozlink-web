@@ -76,9 +76,9 @@ rekonsiliasi terbukti menghasilkan pendapatan nyata.
       berbeda; klik sendiri tetap tidak valid dan tidak dihitung.
 - [ ] **[KODE]** Masukkan laporan pendapatan harian tiap penyedia ke
       Panel Admin → Rekonsiliasi (manual/CSV); periksa rata-rata
-      pendapatan per klik terhadap ambang valid Rp60 / tahan
-      Rp50–59,99 / invalid di bawah Rp50.
-- [ ] Sesuaikan tarif member (bawaan Rp35/klik valid) dan ambang
+      total pool, rata-rata per klik, preview kuota disetujui/ditolak,
+      dan rincian per member terhadap target Rp60 per klik disetujui.
+- [ ] Sesuaikan tarif member (bawaan Rp35/klik valid) dan target
       hanya dari data eCPM, rasio invalid, dan hold jaringan yang
       nyata; jangan menaikkan janji sebelum payout pertama cair.
 - [ ] **[AKUN]** Hubungkan API statistik penyedia bila token dan
