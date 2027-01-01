@@ -1,7 +1,7 @@
 @extends('layouts.public')
 
-@section('title', 'Pratinjau iklan '.$placementLabel)
-@section('description', 'Pratinjau slot iklan aktif DinozLink untuk placement '.$placementLabel.'.')
+@section('title', 'Pratinjau slot '.$placementLabel)
+@section('description', 'Pratinjau slot aktif DinozLink untuk placement '.$placementLabel.'.')
 
 @push('head')
     <meta name="robots" content="noindex,nofollow">
@@ -16,12 +16,12 @@
 @section('content')
 <section class="wrap page">
     <div class="prose" style="margin:0 auto">
-        <span class="eyebrow"><span class="dot"></span>Pratinjau iklan</span>
+        <span class="eyebrow"><span class="dot"></span>Pratinjau slot</span>
         <h1>Pratinjau: {{ $placementLabel }}</h1>
-        <p>Halaman ini menampilkan slot iklan <strong>aktif</strong> untuk placement <code>{{ $placement }}</code> persis seperti yang dimuat ke pengunjung. Slot nonaktif tidak ditampilkan. Posisi <code>sticky_bottom</code> menempel di bagian bawah layar dan <code>sidebar</code> tampil sebagai blok biasa pada pratinjau ini.</p>
+        <p>Halaman ini menampilkan slot <strong>aktif</strong> untuk placement <code>{{ $placement }}</code> persis seperti yang dimuat ke pengunjung. Slot nonaktif tidak ditampilkan. Posisi <code>sticky_bottom</code> menempel di bagian bawah layar dan <code>sidebar</code> tampil sebagai blok biasa pada pratinjau ini.</p>
 
         @if (collect($adSlots)->isEmpty())
-            <div class="notice"><strong>Belum ada slot aktif</strong> untuk placement ini, atau iklan placement ini sedang dimatikan dari pengaturan admin. Pengunjung tidak melihat kotak iklan apa pun di posisi ini.</div>
+            <div class="notice"><strong>Belum ada slot aktif</strong> untuk placement ini, atau slot placement ini sedang dimatikan dari pengaturan admin. Pengunjung tidak melihat kotak apa pun di posisi ini.</div>
         @else
             <div class="preview-slot-list" aria-label="Daftar slot aktif">
                 @foreach ($adSlots as $slot)

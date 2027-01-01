@@ -57,13 +57,13 @@
     <h1>Tautan Anda hampir siap.</h1>
     <p>Anda akan diarahkan ke tautan tujuan setelah hitung mundur selesai. Tombol lanjut divalidasi oleh server.</p>
 
-    <section class="ad" aria-label="Ruang iklan">
+    <section class="ad" aria-label="Konten tambahan">
         @if (!empty($adSlot['html']))
             <div>{!! $adSlot['html'] !!}</div>
         @else
             <div>
                 <strong>{{ $adSlot['label'] }}</strong>
-                <small>Slot ini memakai adapter null/manual untuk MVP. Belum ada jaringan iklan aktif dan tidak ada iklan AdSense di halaman perantara ini.</small>
+                <small>Tunggu hitungan selesai, lalu lanjutkan ke tujuan.</small>
             </div>
         @endif
     </section>

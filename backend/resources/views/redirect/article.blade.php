@@ -145,7 +145,7 @@
         </article>
 
         @if ($hasSidebarSlots)
-            <aside class="article-sidebar" aria-label="Iklan samping">
+            <aside class="article-sidebar" aria-label="Konten samping">
                 <div class="sidebar-sticky">
                     @include('partials.ad-slots', ['slots' => $adSlots, 'position' => 'sidebar'])
                 </div>
@@ -178,7 +178,7 @@
     }
 
     // Syarat scroll terpenuhi begitu akhir artikel / kotak tombol terlihat
-    // di layar — bukan persentase seluruh dokumen (footer & iklan membuat
+    // di layar — bukan persentase seluruh dokumen (footer & konten tambahan membuat
     // ambang persen lama tidak tercapai di HP walau tombol sudah terlihat).
     if ('IntersectionObserver' in window) {
         var endObserver = new IntersectionObserver(function (entries) {
