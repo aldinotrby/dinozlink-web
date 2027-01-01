@@ -94,7 +94,7 @@ Aturan slot:
 ## Preset 3 penyedia per artikel
 
 Panel Admin -> Iklan menyediakan tombol **Buat preset 3 penyedia** yang
-membuat 12 slot nonaktif siap tempel script, tanpa popunder:
+membuat 11 slot nonaktif siap tempel script, tanpa popunder:
 
 | Placement | Slot preset |
 | --- | --- |
@@ -102,7 +102,7 @@ membuat 12 slot nonaktif siap tempel script, tanpa popunder:
 | Artikel 2 | Adsterra Social Bar, Monetag In-Page Push, HilltopAds Banner |
 | Artikel 3 | HilltopAds In-Page Push, Adsterra Interstitial, Monetag Native |
 | Final | Monetag In-Page Push (satu slot ringan, tidak menutup tombol tujuan) |
-| Landing | Adsterra Native, Monetag Banner |
+| Landing | Adsterra Native (satu iklan ringan) |
 
 - Tiap artikel berisi 3 penyedia berbeda dengan jenis iklan berbeda;
   penyedia dirotasi antarartikel agar frequency cap tidak cepat habis.
@@ -113,6 +113,9 @@ membuat 12 slot nonaktif siap tempel script, tanpa popunder:
   sebelum admin menempel script asli penyedia menggantikan placeholder
   (ditegakkan backend). Placeholder juga tidak pernah dirender ke
   pengunjung.
+- Landing hanya satu iklan ringan untuk member/orang yang mampir ke
+  halaman utama; pendapatannya tambahan pemilik dan tidak masuk pool
+  rekonsiliasi klik secara bawaan.
 - Catatan tiap slot berisi langkah mengambil script di dashboard
   penyedia serta peringatan frequency cap, label iklan, dan jarak aman
   dari tombol.

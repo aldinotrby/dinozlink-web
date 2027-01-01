@@ -62,7 +62,7 @@ rekonsiliasi terbukti menghasilkan pendapatan nyata.
 - [ ] **[AKUN]** Matikan kategori judi/dewasa/crypto/pinjaman/mVAS/APK
       di tiap jaringan; atur frequency cap format overlay.
 - [ ] **[KODE]** Panel Admin → Iklan → **Buat preset 3 penyedia**
-      (12 slot nonaktif tanpa popunder), lalu tempel script asli per
+      (11 slot nonaktif tanpa popunder; landing tepat 1 iklan ringan), lalu tempel script asli per
       slot menggantikan placeholder dan aktifkan satu per satu.
 - [ ] **[KODE]** Uji alur penuh dari perangkat/jaringan lain: Artikel
       1 → 2 → 3 → Final → tujuan; iklan tidak menutup tombol, label

@@ -4,6 +4,27 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.4.1] - 2027-01-01
+
+Preset landing menjadi satu iklan ringan.
+
+### Diubah
+
+- Preset penempatan kini total **11 slot**: artikel 1–3 masing-masing
+  3 slot, final 1 slot ringan, dan landing tepat **1 iklan ringan**
+  untuk pengunjung halaman utama.
+- Slot preset landing kedua dari versi sebelumnya yang masih berisi
+  placeholder dibersihkan lewat migration; slot yang sudah berisi
+  script asli admin tidak dihapus dan tidak dinonaktifkan paksa.
+- Pendapatan landing tetap tidak masuk pool rekonsiliasi klik secara
+  bawaan.
+
+### Catatan upgrade
+
+Jalankan `git pull origin main`, lalu di `backend` jalankan
+`php artisan migrate` (bukan `migrate:fresh`), kemudian restart
+backend dan frontend.
+
 ## [1.4.0] - 2027-01-01
 
 Upload gambar sampul artikel dari Panel Admin.
