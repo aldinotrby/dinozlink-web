@@ -4,6 +4,33 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.6.2] - 2027-01-01
+
+Aturan rekonsiliasi final dan penjelasan klik tidak lolos validasi.
+
+### Diubah
+
+- Rata-rata pool **di atas Rp35/klik kandidat**: semua klik kandidat
+  disetujui, member menerima Rp35/klik, tidak ada klik ditolak.
+- Rata-rata pool **Rp35 atau lebih rendah** dengan pool positif:
+  kuota `floor(total pool / Rp70)`, minimal 1 klik, dibagi
+  proporsional per member; sisa ditolak periode itu. Contoh pool
+  Rp3.000 untuk 100 kandidat menyetujui 42 klik dan menolak 58.
+- Pool Rp0 berarti kuota 0.
+- Preview Panel Admin, dashboard keuangan, pengaturan, dan docs
+  mengikuti aturan final. Minimum withdrawal tetap Rp50.000.
+- Dashboard, wallet/earning, Persyaratan & Aturan, FAQ, dan
+  kebijakan pembayaran menjelaskan dengan bahasa netral bahwa
+  sebagian klik dapat tidak lolos validasi apabila terdeteksi
+  aktivitas pengeklik yang curang atau tidak wajar, sehingga klik
+  tersebut tidak masuk saldo.
+
+### Catatan upgrade
+
+Jalankan `git pull origin main`, lalu di `backend` jalankan
+`php artisan migrate` (bukan `migrate:fresh`), kemudian restart
+backend dan frontend.
+
 ## [1.6.1] - 2027-01-01
 
 Minimum withdrawal menjadi Rp50.000.

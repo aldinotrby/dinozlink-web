@@ -222,7 +222,8 @@ export function ReconciliationSection({
   }, [load])
 
   const settings = data?.settings ?? {}
-  const validThreshold = num(settings.reconciliation_valid_threshold_idr, 60)
+  const validThreshold = num(settings.reconciliation_valid_threshold_idr, 35)
+  const partialDivisor = num(settings.reconciliation_partial_divisor_idr, 70)
   const revenueShare = num(settings.publisher_revenue_share_percent, 70)
   const includeLanding = isOn(settings.reconciliation_include_landing)
 
@@ -496,17 +497,17 @@ export function ReconciliationSection({
                 belum earning dan belum masuk saldo siapa pun.
               </p>
               <p>
-                Laporan provider untuk hari ini biasanya baru tersedia <strong>besok (H+1)</strong>. Target pendapatan
-                adalah <strong>{formatIdr(validThreshold)} per klik disetujui</strong>. Bila rata-rata pool mencapai
-                target, semua kandidat disetujui. Bila pool positif tetapi di bawah target, sistem menyetujui{' '}
-                <strong>kuota sebagian secara proporsional per member</strong> (total pool ÷ {formatIdr(validThreshold)},
-                dibulatkan ke bawah, minimal 1 klik), jadi tidak pernah menolak semua klik. Klik dalam kuota
+                Laporan provider untuk hari ini biasanya baru tersedia <strong>besok (H+1)</strong>. Bila rata-rata pool
+                <strong> di atas {formatIdr(validThreshold)}/klik kandidat</strong>, semua kandidat disetujui dan member
+                menerima Rp35/klik. Bila rata-rata pool {formatIdr(validThreshold)} atau lebih rendah tetapi pool positif,
+                sistem menyetujui <strong>kuota sebagian secara proporsional per member</strong> (total pool ÷{' '}
+                {formatIdr(partialDivisor)}, dibulatkan ke bawah, minimal 1 klik). Pool Rp0 berarti kuota 0. Klik dalam kuota
                 dikreditkan ke <strong>saldo pending</strong> member; saldo tersedia baru bertambah setelah earning
                 pending dikonfirmasi.
               </p>
               <p>
                 Placement landing {includeLanding ? 'ikut dihitung' : 'tidak ikut dihitung'} dalam pool rekonsiliasi.
-                Target per klik, persentase bagian publisher, dan saklar landing diatur di tab Pengaturan.
+                Ambang persetujuan penuh, pembagi kuota sebagian, persentase bagian publisher, dan saklar landing diatur di tab Pengaturan.
               </p>
             </div>
           </div>
@@ -515,21 +516,21 @@ export function ReconciliationSection({
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Target per klik disetujui"
-          value={`${formatIdr(validThreshold)}/klik`}
-          hint="Rata-rata mencapai target ini berarti semua klik kandidat disetujui."
+          label="Ambang semua disetujui"
+          value={`> ${formatIdr(validThreshold)}/klik`}
+          hint="Rata-rata pool di atas ambang ini berarti semua klik kandidat disetujui."
           icon={<CheckCircle2 className="h-5 w-5" />}
         />
         <StatCard
-          label="Pool di bawah target"
-          value="Kuota sebagian"
-          hint="Pool positif selalu menyetujui minimal 1 klik; kuota dibagi proporsional per member."
+          label="Rata-rata ≤ ambang"
+          value={`Pool ÷ ${formatIdr(partialDivisor)}`}
+          hint="Kuota sebagian proporsional per member, minimal 1 klik selama pool positif; pool Rp0 kuota 0."
           icon={<Scale className="h-5 w-5" />}
         />
         <StatCard
           label="Bagian publisher"
           value={`${formatNumber(revenueShare)}%`}
-          hint="Bagian publisher dari target per klik; tarif bawaan member tetap Rp35/klik dalam kuota."
+          hint="Tarif bawaan member tetap Rp35 untuk setiap klik yang disetujui."
           icon={<Calculator className="h-5 w-5" />}
         />
         <StatCard
@@ -1365,7 +1366,7 @@ function FinanceDashboard({
         <StatCard label="Ditolak / invalid" value={`${formatNumber(finance.traffic.rejected_clicks)} / ${formatNumber(finance.traffic.invalid_clicks)}`} hint={`${formatNumber(finance.traffic.awaiting_clicks)} kandidat masih menunggu laporan.`} icon={<Ban className="h-5 w-5" />} />
         <StatCard label="Impresi penyedia" value={formatNumber(finance.traffic.provider_impressions)} hint={`${formatNumber(finance.traffic.provider_clicks)} klik menurut laporan penyedia.`} icon={<ClipboardList className="h-5 w-5" />} />
         <StatCard label="Pendapatan dilaporkan" value={formatIdr(num(finance.revenue.reported_total_idr))} hint={`Pool klik ${formatIdr(num(finance.revenue.reported_pool_idr))}; landing ${formatIdr(num(finance.revenue.reported_landing_idr))}.`} icon={<Calculator className="h-5 w-5" />} />
-        <StatCard label="Rata-rata / kandidat" value={formatIdr(num(finance.revenue.per_candidate_click_idr))} hint={`Target ${formatIdr(num(finance.revenue.target_revenue_per_click_idr ?? finance.revenue.valid_threshold_idr))}/klik disetujui; skenario rencana ${formatIdr(num(finance.revenue.plan_scenario_per_click_idr))}.`} icon={<Scale className="h-5 w-5" />} />
+        <StatCard label="Rata-rata / kandidat" value={formatIdr(num(finance.revenue.per_candidate_click_idr))} hint={`Semua disetujui bila rata-rata > ${formatIdr(num(finance.revenue.full_approval_threshold_idr ?? finance.revenue.valid_threshold_idr))}/klik; kuota sebagian pool ÷ ${formatIdr(num(finance.revenue.partial_divisor_idr, 70))}; skenario rencana ${formatIdr(num(finance.revenue.plan_scenario_per_click_idr))}.`} icon={<Scale className="h-5 w-5" />} />
         <StatCard label="Rata-rata / terverifikasi" value={formatIdr(num(finance.revenue.per_verified_click_idr))} hint="Pendapatan pool dibagi klik yang sudah terverifikasi." icon={<Scale className="h-5 w-5" />} />
       </div>
 

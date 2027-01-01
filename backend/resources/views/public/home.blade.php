@@ -458,7 +458,7 @@
         </details>
         <details class="reveal">
             <summary>Apa bedanya klik kandidat dan klik valid?<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-            <div class="answer"><p>Klik kandidat adalah kunjungan yang menyelesaikan alur artikel dan lolos anti-fraud. Klik menjadi terverifikasi dan masuk saldo pending hanya setelah tahap validasi periode selesai, biasanya H+1; klik yang tidak lolos validasi tidak masuk pending.</p></div>
+            <div class="answer"><p>Klik kandidat adalah kunjungan yang menyelesaikan alur artikel dan lolos anti-fraud. Klik menjadi terverifikasi dan masuk saldo pending hanya setelah tahap validasi periode selesai, biasanya H+1. Sebagian klik dapat tidak lolos validasi apabila terdeteksi aktivitas pengeklik yang curang atau tidak wajar, sehingga klik tersebut tidak masuk saldo.</p></div>
         </details>
         <details class="reveal">
             <summary>Kapan earning bisa ditarik?<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>

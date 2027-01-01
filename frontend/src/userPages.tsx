@@ -111,8 +111,8 @@ export function DashboardPage({ user }: { user: User }) {
         <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-slate-200">
           Klik valid menjadi <strong>klik kandidat</strong>, bukan earning langsung. Kandidat melewati
           tahap validasi periode, biasanya selesai <strong>H+1</strong>. Setelah lolos validasi, earning Anda masuk <strong>saldo pending</strong>, lalu berpindah ke{' '}
-          <strong>saldo tersedia</strong> setelah konfirmasi admin. Klik yang tidak lolos pemeriksaan
-          tidak menghasilkan earning.
+          <strong>saldo tersedia</strong> setelah konfirmasi admin. Sebagian klik dapat tidak lolos validasi
+          apabila terdeteksi aktivitas pengeklik yang curang atau tidak wajar, sehingga klik tersebut tidak masuk saldo.
         </p>
       </Card>
 
@@ -649,7 +649,9 @@ export function WalletPage() {
         <p className="text-sm leading-6 text-slate-700 dark:text-slate-200">
           <strong>Menunggu validasi ≠ saldo pending.</strong> Klik kandidat belum menjadi earning sampai
           tahap validasi periode selesai, biasanya H+1. Setelah lolos validasi, earning masuk saldo pending;
-          setelah admin mengonfirmasi, barulah menjadi saldo tersedia yang bisa ditarik.
+          setelah admin mengonfirmasi, barulah menjadi saldo tersedia yang bisa ditarik. Sebagian klik dapat
+          tidak lolos validasi apabila terdeteksi aktivitas pengeklik yang curang atau tidak wajar, sehingga
+          klik tersebut tidak masuk saldo.
           {rejectedClicks > 0 && <> Saat ini {formatNumber(rejectedClicks)} klik tercatat tidak lolos validasi.</>}
         </p>
       </Card>
@@ -1087,7 +1089,7 @@ export function RulesPage() {
         'Kunjungan mentah: semua pembukaan shortlink, termasuk bot dan klik berulang.',
         'Klik kandidat: pengunjung asli yang menyelesaikan seluruh halaman perantara dan lolos anti-fraud. Ini belum uang.',
         'Klik terverifikasi dan earning masuk saldo pending setelah tahap validasi periode selesai, biasanya H+1.',
-        'Klik kandidat yang tidak lolos pemeriksaan pada tahap validasi tidak menghasilkan earning.',
+        'Sebagian klik dapat tidak lolos validasi apabila terdeteksi aktivitas pengeklik yang curang atau tidak wajar, sehingga klik tersebut tidak masuk saldo.',
         'Tarif member Rp35 per klik terverifikasi (CPM Rp35.000). Klik kandidat yang tidak lolos validasi tidak menghasilkan earning.',
         'Earning dari klik yang terbukti curang dapat dibatalkan, termasuk yang sudah masuk saldo pending.',
       ],

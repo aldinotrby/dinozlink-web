@@ -22,15 +22,14 @@ use Illuminate\Validation\ValidationException;
  * klik yang lolos anti-fraud hanya kandidat; keputusan bayar/tidak
  * diambil per tanggal dari total pool laporan provider:
  *
- *   rata-rata >= target (bawaan Rp60) -> semua kandidat disetujui
- *   pool > 0 tetapi rata-rata < target -> kuota floor(pool / target),
+ *   rata-rata > Rp35/klik kandidat -> semua kandidat disetujui
+ *   pool > 0 tetapi rata-rata <= Rp35 -> kuota floor(pool / Rp70),
  *       minimal 1 klik, dibagi proporsional per member; sisanya ditolak
- *   pool = 0 -> tidak ada klik yang dapat disetujui
+ *   pool = 0 -> kuota 0, tidak ada klik yang dapat disetujui
  *   belum ada laporan -> awaiting_reports
  *
- * Tidak ada penolakan massal selama pool positif. Kredit per klik yang
- * disetujui adalah min(CPM/1000, target * bagian publisher %), sehingga
- * tarif bawaan member tetap Rp35 untuk setiap klik dalam kuota.
+ * Tarif bawaan member tetap Rp35 untuk setiap klik yang disetujui,
+ * termasuk saat rata-rata pool berada di antara Rp35 dan Rp60.
  */
 class RevenueReconciliationService
 {
@@ -53,8 +52,9 @@ class RevenueReconciliationService
             'article_2_seconds' => $this->settings->integer('article_2_seconds', 15),
             'article_3_seconds' => $this->settings->integer('article_3_seconds', 15),
             'final_countdown_seconds' => $this->settings->integer('final_countdown_seconds', 5),
-            'reconciliation_valid_threshold_idr' => $this->settings->decimal('reconciliation_valid_threshold_idr', '60'),
-            'reconciliation_target_revenue_per_click_idr' => $this->settings->decimal('reconciliation_valid_threshold_idr', '60'),
+            'reconciliation_valid_threshold_idr' => $this->settings->decimal('reconciliation_valid_threshold_idr', '35'),
+            'reconciliation_full_approval_threshold_idr' => $this->settings->decimal('reconciliation_valid_threshold_idr', '35'),
+            'reconciliation_partial_divisor_idr' => $this->settings->decimal('reconciliation_partial_divisor_idr', '70'),
             'publisher_revenue_share_percent' => $this->settings->decimal('publisher_revenue_share_percent', '70'),
             'reconciliation_include_landing' => $this->settings->get('reconciliation_include_landing', '0') === '1',
         ];
@@ -124,7 +124,7 @@ class RevenueReconciliationService
         $average = $awaitingCount > 0 ? bcdiv($pool, (string) $awaitingCount, 6) : '0.000000';
         $target = $this->targetRevenuePerClick();
         $share = $this->settings->decimal('publisher_revenue_share_percent', '70');
-        $quota = $this->approvedQuota($reportsCount, $awaitingCount, $pool, $target);
+        $quota = $this->approvedQuota($reportsCount, $awaitingCount, $pool, $target, $this->partialDivisor());
         $cap = $this->publisherCap($target, $share, $pool, $quota);
         $allocation = $this->proportionalAllocation($awaitingEarnings, $quota, $cap);
         $credit = $quota > 0
@@ -219,7 +219,7 @@ class RevenueReconciliationService
             $average = $candidateCount > 0 ? bcdiv($pool, (string) $candidateCount, 6) : '0.000000';
             $target = $this->targetRevenuePerClick();
             $share = $this->settings->decimal('publisher_revenue_share_percent', '70');
-            $quota = $this->approvedQuota($reportsCount, $candidateCount, $pool, $target);
+            $quota = $this->approvedQuota($reportsCount, $candidateCount, $pool, $target, $this->partialDivisor());
             $cap = $this->publisherCap($target, $share, $pool, $quota);
             $allocation = $this->proportionalAllocation($earnings, $quota, $cap);
             $approvedIds = array_flip($allocation['approved_ids']);
@@ -665,18 +665,30 @@ class RevenueReconciliationService
 
     private function targetRevenuePerClick(): string
     {
-        $target = $this->settings->decimal('reconciliation_valid_threshold_idr', '60');
+        $target = $this->settings->decimal('reconciliation_valid_threshold_idr', '35');
 
-        return bccomp($target, '0', 6) > 0 ? $target : '60.000000';
+        return bccomp($target, '0', 6) > 0 ? $target : '35.000000';
     }
 
-    private function approvedQuota(int $reportsCount, int $candidateCount, string $pool, string $target): int
+    private function partialDivisor(): string
+    {
+        $divisor = $this->settings->decimal('reconciliation_partial_divisor_idr', '70');
+
+        return bccomp($divisor, '0', 6) > 0 ? $divisor : '70.000000';
+    }
+
+    private function approvedQuota(int $reportsCount, int $candidateCount, string $pool, string $target, string $partialDivisor): int
     {
         if ($reportsCount === 0 || $candidateCount === 0 || bccomp($pool, '0', 6) <= 0) {
             return 0;
         }
 
-        $quota = (int) bcdiv($pool, $target, 0);
+        $average = bcdiv($pool, (string) $candidateCount, 6);
+        if (bccomp($average, $target, 6) > 0) {
+            return $candidateCount;
+        }
+
+        $quota = (int) bcdiv($pool, $partialDivisor, 0);
 
         // Pool positif tidak pernah menolak semua klik.
         return min($candidateCount, max(1, $quota));
@@ -827,10 +839,14 @@ class RevenueReconciliationService
     private function publisherCap(string $target, string $share, string $pool, int $quota): string
     {
         // Pendapatan yang menopang tiap klik disetujui adalah pool/kuota.
-        // Target menjadi lantai agar pengecualian minimal 1 klik pada pool
-        // sangat kecil tetap membayar tarif member bawaan.
+        // Lantai basis memastikan klik yang disetujui tetap menerima
+        // tarif ambang penuh (bawaan Rp35) walaupun rata-rata pool hanya
+        // sedikit di atas Rp35 atau kuota minimal 1 klik dipakai.
         $revenuePerApproved = $quota > 0 ? bcdiv($pool, (string) $quota, 6) : $target;
-        $basis = bccomp($revenuePerApproved, $target, 6) > 0 ? $revenuePerApproved : $target;
+        $floorBasis = bccomp($share, '0', 6) > 0
+            ? bcdiv(bcmul($target, '100', 6), $share, 6)
+            : $revenuePerApproved;
+        $basis = bccomp($revenuePerApproved, $floorBasis, 6) > 0 ? $revenuePerApproved : $floorBasis;
 
         return bcdiv(bcmul($basis, $share, 6), '100', 6);
     }
@@ -893,7 +909,8 @@ class RevenueReconciliationService
             'total_credit_idr' => $totalCredit,
             'total_credited_idr' => $totalCredit,
             'valid_threshold_idr' => $target,
-            'target_revenue_per_click_idr' => $target,
+            'full_approval_threshold_idr' => $target,
+            'partial_divisor_idr' => $this->partialDivisor(),
             'publisher_revenue_share_percent' => $sharePercent ?? $this->settings->decimal('publisher_revenue_share_percent', '70'),
             'include_landing' => $includeLanding,
             'reconciliation_id' => $reconciliation?->public_id,

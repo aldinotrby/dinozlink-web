@@ -389,6 +389,8 @@ export interface ReconciliationPeriod {
   reports_count?: number | null
   report_count?: number | null
   target_revenue_per_click_idr?: string | number | null
+  full_approval_threshold_idr?: string | number | null
+  partial_divisor_idr?: string | number | null
   reconciliation_id?: string | number | null
   id?: string | number | null
 }
@@ -527,6 +529,8 @@ export interface FinanceOverview {
     per_verified_click_idr: string
     valid_threshold_idr: string
     target_revenue_per_click_idr?: string
+    full_approval_threshold_idr?: string
+    partial_divisor_idr?: string
     approval_rule?: string
     plan_scenario_per_click_idr: string
     plan_status: string
