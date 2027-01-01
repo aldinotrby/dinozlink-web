@@ -1,10 +1,10 @@
 # DinozLink
 
-![Versi](https://img.shields.io/badge/versi-1.6.0-0e8fa8)
+![Versi](https://img.shields.io/badge/versi-1.6.1-0e8fa8)
 
 DinozLink adalah platform shortlink termonetisasi untuk publisher Indonesia, terinspirasi model SafelinkU/ArahLink tetapi dibangun dengan statistik transparan, ledger saldo append-only, dan payout manual.
 
-> **Status:** v1.6.0 — dapat dijalankan dan diuji secara lokal. Domain produksi dan hosting **belum aktif**. Tarif member bawaan adalah **CPM Rp35.000 per 1.000 klik valid hasil rekonsiliasi (Rp35 per klik)**; earning hanya lahir setelah pendapatan penyedia iklan direkonsiliasi; pool positif di bawah target Rp60/klik disetujui sebagian secara proporsional (minimal 1 klik), bukan ditolak semua. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+> **Status:** v1.6.1 — dapat dijalankan dan diuji secara lokal. Domain produksi dan hosting **belum aktif**. Tarif member bawaan adalah **CPM Rp35.000 per 1.000 klik valid hasil rekonsiliasi (Rp35 per klik)**; earning hanya lahir setelah pendapatan penyedia iklan direkonsiliasi; pool positif di bawah target Rp60/klik disetujui sebagian secara proporsional (minimal 1 klik), bukan ditolak semua. Minimum withdrawal bawaan **Rp50.000**. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
 ## Arsitektur
 
@@ -36,7 +36,7 @@ dinozlink-web/
 - Salin shortlink dan tampilkan QR code.
 - Dashboard raw visit, klik valid, klik tidak valid, billable event, earning, dan saldo.
 - Wallet IDR dengan saldo tersedia, pending, dan tereservasi.
-- Withdrawal manual bank/e-wallet dengan reservasi saldo dan pembatalan saat pending. **Email terverifikasi adalah syarat keras withdrawal**: member yang belum verifikasi OTP/Google/manual admin ditolak backend dan form WD terkunci.
+- Withdrawal manual bank/e-wallet dengan minimum bawaan **Rp50.000**, reservasi saldo, dan pembatalan saat pending. **Email terverifikasi adalah syarat keras withdrawal**: member yang belum verifikasi OTP/Google/manual admin ditolak backend dan form WD terkunci.
 
 ### Redirect dan monetisasi
 
@@ -55,7 +55,7 @@ dinozlink-web/
 - Konfirmasi earning estimasi.
 - Antrean withdrawal: approve, processing, paid, rejected, failed; reject/failed mengembalikan dana melalui ledger.
 - Report abuse publik dan moderasi laporan.
-- Pengaturan CPM member (bawaan Rp35.000 = Rp35/klik valid), target pendapatan per klik disetujui (bawaan Rp60), minimum/biaya withdrawal, countdown, jendela duplikat, dan mode slot iklan.
+- Pengaturan CPM member (bawaan Rp35.000 = Rp35/klik valid), target pendapatan per klik disetujui (bawaan Rp60), minimum withdrawal (bawaan Rp50.000)/biaya withdrawal, countdown, jendela duplikat, dan mode slot iklan.
 - Preview dan rekonsiliasi kuota proporsional tiga penyedia (Monetag manual/CSV, HilltopAds dan Adsterra API belum terhubung), pencatatan payout penyedia yang benar-benar diterima, serta dashboard total keuangan dan kesesuaian trafik: raw/kandidat/terverifikasi, pendapatan dilaporkan vs kas cair, kewajiban member, margin pemilik, rasio cakupan kas, peringatan modal talangan, total per penyedia, dan ringkasan harian.
 - Audit log append-only untuk aksi admin penting.
 

@@ -57,7 +57,7 @@ class WithdrawalController extends Controller
         ]);
 
         $amount = number_format((float) $data['amount'], 6, '.', '');
-        $minimum = $settings->decimal('minimum_withdrawal_idr', '20000.000000');
+        $minimum = $settings->decimal('minimum_withdrawal_idr', '50000.000000');
         if (bccomp($amount, $minimum, 6) < 0) {
             throw ValidationException::withMessages([
                 'amount' => 'Nominal di bawah minimum withdrawal Rp'.number_format((float) $minimum, 0, ',', '.').'.',
