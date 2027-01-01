@@ -23,7 +23,9 @@
         .article-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:20px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
         .article-meta .author{display:inline-flex;align-items:center;gap:9px;font-weight:800;color:var(--navy)}
         .article-meta .author img{height:34px;width:auto;object-fit:contain}
-        .article-cover{width:100%;height:auto;border-radius:20px;margin:24px 0 4px;border:1px solid var(--line)}
+        .article-cover{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;border-radius:20px;margin:24px 0 4px;border:1px solid var(--line);background:#e8f4f9}
+        .article-cover-placeholder{aspect-ratio:16/9;border-radius:20px;margin:24px 0 4px;border:1px dashed var(--line);background:#eef7fb;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);font-weight:700}
+        .article-cover-placeholder img{height:64px;width:auto;object-fit:contain}
         .article-body{margin-top:10px;font-size:17px;line-height:1.85;color:var(--ink-soft)}
         .article-body p{margin:0 0 20px;overflow-wrap:break-word}
         .article-body h2{font-size:clamp(22px,3.4vw,28px);margin:34px 0 14px;letter-spacing:-.025em}
@@ -84,7 +86,12 @@
             @include('partials.ad-slots', ['slots' => $adSlots, 'position' => 'top'])
 
             @if (!empty($article['cover_url']))
-                <img class="article-cover" src="{{ $article['cover_url'] }}" alt="Gambar sampul: {{ $article['title'] }}" loading="lazy">
+                <img class="article-cover" src="{{ $article['cover_url'] }}" alt="Gambar sampul: {{ $article['title'] }}" loading="lazy"
+                     onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                <div class="article-cover-placeholder" style="display:none" aria-hidden="true">
+                    <img src="{{ asset('images/logo-dinozlink.svg') }}" alt="">
+                    <span>Sampul belum tersedia</span>
+                </div>
             @endif
 
             <div class="article-body">
