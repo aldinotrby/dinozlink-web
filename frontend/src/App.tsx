@@ -91,7 +91,7 @@ function AuthShell({ children, dark, toggleTheme }: { children: ReactNode; dark:
             Tautan pendek, <span className="text-cyan-600 dark:text-cyan-300">statistik jujur.</span>
           </h1>
           <p className="mx-auto mt-4 max-w-md text-base leading-7 text-slate-600 dark:text-slate-400 sm:text-lg sm:leading-8 lg:mx-0 lg:mt-5 lg:max-w-xl">
-            Kelola shortlink, lihat klik valid dan tidak valid secara terpisah, pantau klik kandidat yang menunggu rekonsiliasi pendapatan provider (biasanya H+1), saldo pending, dan ajukan payout manual dari satu dashboard.
+            Kelola shortlink, lihat klik valid dan tidak valid secara terpisah, pantau klik kandidat yang menunggu tahap validasi (biasanya H+1), saldo pending, dan ajukan payout manual dari satu dashboard.
           </p>
           <div className="mx-auto mt-6 grid max-w-md gap-3 text-sm font-bold text-slate-700 dark:text-slate-200 sm:grid-cols-3 lg:mx-0 lg:mt-7 lg:max-w-xl">
             <div className="rounded-2xl border border-slate-200 bg-white/80 p-4 dark:border-white/10 dark:bg-white/5">Token countdown server</div>
@@ -493,10 +493,10 @@ function AppLayout({
           ) : (
             <>
               <BarChart3 className="h-6 w-6 text-cyan-700 dark:text-cyan-300" />
-              <p className="mt-3 text-sm font-black text-slate-950 dark:text-white">Earning lewat rekonsiliasi H+1</p>
+              <p className="mt-3 text-sm font-black text-slate-950 dark:text-white">Earning lewat validasi H+1</p>
               <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
-                Klik valid adalah klik kandidat, bukan earning langsung. Nominalnya ditentukan setelah pendapatan
-                agregat jaringan iklan direkonsiliasi, biasanya besok (H+1), lalu masuk saldo pending.
+                Klik valid adalah klik kandidat, bukan earning langsung. Earning masuk saldo pending setelah
+                klik lolos tahap validasi periode, biasanya besok (H+1).
               </p>
             </>
           )}

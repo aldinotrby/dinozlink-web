@@ -8,7 +8,7 @@ class NullAdAdapter implements AdAdapterInterface
     {
         return [
             'mode' => 'null',
-            'label' => 'Ruang iklan pengujian',
+            'label' => 'Konten tambahan',
             'html' => null,
             'is_placeholder' => true,
         ];

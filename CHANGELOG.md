@@ -4,6 +4,23 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.3.1] - 2027-01-01
+
+Penyelarasan bahasa publik/member: seluruh permukaan yang dilihat
+pengunjung dan member memakai istilah validasi klik yang netral
+("klik kandidat", "tahap validasi", "klik terverifikasi").
+
+### Diubah
+
+- Landing, halaman legal, artikel/final, label slot, dashboard
+  member, wallet/earning, dan Persyaratan & Aturan tidak lagi
+  menjelaskan sumber pendapatan; earning dijelaskan masuk saldo
+  pending setelah klik lolos tahap validasi periode (biasanya H+1).
+- Alasan penolakan earning dan deskripsi ledger versi member memakai
+  bahasa validasi netral, termasuk baris lama yang sudah tersimpan.
+- Tarif member tetap CPM Rp35.000 per 1.000 klik terverifikasi
+  (Rp35 per klik). Panel Admin pemilik tidak berubah.
+
 ## [1.3.0] - 2027-01-01
 
 Persiapan sebelum online: preset penempatan iklan 3 penyedia dan

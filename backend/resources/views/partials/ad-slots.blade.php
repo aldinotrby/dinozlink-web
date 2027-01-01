@@ -22,10 +22,10 @@
     $hasStickyAdSlot = $adSlotsToRender->contains(fn ($slot) => $slot->position === 'sticky_bottom');
 @endphp
 @foreach ($adSlotsToRender as $slot)
-    <div class="ad-slot ad-slot-{{ $slot->position }}" data-ad-placement="{{ $slot->placement }}" data-ad-position="{{ $slot->position }}" role="complementary" aria-label="Iklan">
-        <span class="ad-slot-label">Iklan</span>
+    <div class="ad-slot ad-slot-{{ $slot->position }}" data-ad-placement="{{ $slot->placement }}" data-ad-position="{{ $slot->position }}" role="complementary" aria-label="Konten tambahan">
+        <span class="ad-slot-label">Konten tambahan</span>
         @if ($slot->render_mode === 'iframe')
-            <iframe class="ad-slot-frame" title="Iklan: {{ $slot->name }}" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcdoc="{{ $slot->code }}"></iframe>
+            <iframe class="ad-slot-frame" title="Konten tambahan" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcdoc="{{ $slot->code }}"></iframe>
         @else
             <div class="ad-slot-code">{!! $slot->code !!}</div>
         @endif
