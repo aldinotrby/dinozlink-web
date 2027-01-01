@@ -38,7 +38,7 @@ class WalletService
     {
         return $this->mutate($user, $amount, 'earning_reconciliation_reversal', 'debit', $idempotencyKey, [
             'pending' => '-'.$amount,
-        ], 'earning_record', $referenceId, 'Reversal rekonsiliasi: kredit pending ditarik kembali', $createdBy, true);
+        ], 'earning_record', $referenceId, 'Penyesuaian validasi: kredit pending ditarik kembali', $createdBy, true);
     }
 
     public function confirmEarning(User $user, string $amount, string $idempotencyKey, ?int $referenceId = null, ?int $createdBy = null): WalletTransaction

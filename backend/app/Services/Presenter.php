@@ -183,7 +183,25 @@ class Presenter
         ];
     }
 
-    public static function earning(EarningRecord $earning): array
+    /**
+     * Alasan penolakan versi member: bahasa validasi netral tanpa
+     * menyebut sumber pendapatan. Baris lama yang tersimpan dengan
+     * istilah internal diganti kalimat generik.
+     */
+    private static function publicRejectionReason(?string $reason): ?string
+    {
+        if ($reason === null || $reason === '') {
+            return $reason;
+        }
+
+        if (preg_match('/iklan|provider|rekonsiliasi|penyedia|pengiklan/i', $reason)) {
+            return 'Klik tidak lolos tahap validasi periode.';
+        }
+
+        return $reason;
+    }
+
+    public static function earning(EarningRecord $earning, bool $forAdmin = false): array
     {
         $data = [
             'id' => $earning->public_id,
@@ -201,7 +219,9 @@ class Presenter
             'publisher_cap_idr' => $earning->publisher_cap_idr !== null
                 ? self::money($earning->publisher_cap_idr) : null,
             'reconciled_at' => $earning->reconciled_at?->toIso8601String(),
-            'rejection_reason' => $earning->rejection_reason,
+            'rejection_reason' => $forAdmin
+                ? $earning->rejection_reason
+                : self::publicRejectionReason($earning->rejection_reason),
             'shortlink' => $earning->relationLoaded('shortlink') && $earning->shortlink
                 ? ['code' => $earning->shortlink->code, 'title' => $earning->shortlink->title]
                 : null,

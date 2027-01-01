@@ -91,7 +91,7 @@ export function DashboardPage({ user }: { user: User }) {
       <PageHeader
         eyebrow={`Halo, ${user.name}`}
         title="Dashboard publisher"
-        description="Pantau klik kandidat, earning yang menunggu rekonsiliasi pendapatan provider, saldo pending, dan saldo yang siap ditarik."
+        description="Pantau klik kandidat, earning yang menunggu tahap validasi, saldo pending, dan saldo yang siap ditarik."
         action={
           <Link className={primaryButtonClass} to="/links">
             <Plus className="h-4 w-4" /> Buat shortlink
@@ -101,19 +101,18 @@ export function DashboardPage({ user }: { user: User }) {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Saldo tersedia" value={formatIdr(data.wallet.available_balance)} hint="Sudah terkonfirmasi dan dapat diajukan untuk withdrawal." icon={<WalletCards className="h-5 w-5" />} />
-        <StatCard label="Saldo pending" value={formatIdr(data.wallet.pending_balance)} hint="Sudah lolos rekonsiliasi pendapatan provider, menunggu konfirmasi admin ke saldo tersedia." icon={<BadgeDollarSign className="h-5 w-5" />} />
-        <StatCard label="Menunggu rekonsiliasi" value={awaitingAmount !== undefined ? formatIdr(Number(awaitingAmount)) : `${formatNumber(awaitingCount)} klik`} hint={`${formatNumber(awaitingCount)} klik kandidat. Nominalnya ditentukan setelah laporan pendapatan provider direkonsiliasi, biasanya H+1 — belum masuk saldo.`} icon={<Hourglass className="h-5 w-5" />} />
-        <StatCard label="Klik kandidat" value={formatNumber(candidateClicks)} hint={`${formatNumber(data.summary.today_billable_events)} kandidat hari ini. Kandidat belum earning sampai rekonsiliasi lolos.`} icon={<MousePointerClick className="h-5 w-5" />} />
+        <StatCard label="Saldo pending" value={formatIdr(data.wallet.pending_balance)} hint="Sudah lolos tahap validasi, menunggu konfirmasi admin ke saldo tersedia." icon={<BadgeDollarSign className="h-5 w-5" />} />
+        <StatCard label="Menunggu validasi" value={awaitingAmount !== undefined ? formatIdr(Number(awaitingAmount)) : `${formatNumber(awaitingCount)} klik`} hint={`${formatNumber(awaitingCount)} klik kandidat. Earning masuk setelah tahap validasi selesai, biasanya H+1 — belum masuk saldo.`} icon={<Hourglass className="h-5 w-5" />} />
+        <StatCard label="Klik kandidat" value={formatNumber(candidateClicks)} hint={`${formatNumber(data.summary.today_billable_events)} kandidat hari ini. Kandidat belum earning sampai lolos validasi.`} icon={<MousePointerClick className="h-5 w-5" />} />
       </div>
 
       <Card className="mt-5 border-cyan-200 bg-cyan-50 dark:border-cyan-400/20 dark:bg-cyan-400/10">
         <h2 className="font-black text-slate-950 dark:text-white">Bagaimana earning dihitung?</h2>
         <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-slate-200">
-          Klik valid menjadi <strong>klik kandidat</strong>, bukan earning langsung. Jaringan iklan hanya melaporkan
-          pendapatan agregat harian, biasanya tersedia <strong>H+1</strong>. Setelah pendapatan itu direkonsiliasi dan
-          lolos ambang, bagian Anda masuk <strong>saldo pending</strong>, lalu berpindah ke{' '}
-          <strong>saldo tersedia</strong> setelah konfirmasi admin. Bila rata-rata pendapatan hari itu di bawah ambang,
-          klik kandidat dapat ditolak rekonsiliasi dan tidak menghasilkan earning.
+          Klik valid menjadi <strong>klik kandidat</strong>, bukan earning langsung. Kandidat melewati
+          tahap validasi periode, biasanya selesai <strong>H+1</strong>. Setelah lolos validasi, earning Anda masuk <strong>saldo pending</strong>, lalu berpindah ke{' '}
+          <strong>saldo tersedia</strong> setelah konfirmasi admin. Klik yang tidak lolos pemeriksaan
+          tidak menghasilkan earning.
         </p>
       </Card>
 
@@ -122,7 +121,7 @@ export function DashboardPage({ user }: { user: User }) {
           <div className="mb-6 flex items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-black text-slate-950 dark:text-white">Klik kandidat 14 hari</h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400">Kunjungan yang lolos validasi server; earning-nya menunggu rekonsiliasi H+1.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">Kunjungan yang lolos validasi server; earning-nya menunggu validasi H+1.</p>
             </div>
             <BarChart3 className="h-6 w-6 text-cyan-600 dark:text-cyan-300" />
           </div>
@@ -147,11 +146,11 @@ export function DashboardPage({ user }: { user: User }) {
         <Card>
           <h2 className="text-lg font-black text-slate-950 dark:text-white">Ringkasan earning</h2>
           <dl className="mt-5 space-y-4 text-sm">
-            <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Menunggu rekonsiliasi</dt><dd className="font-black">{awaitingAmount !== undefined ? formatIdr(Number(awaitingAmount)) : `${formatNumber(awaitingCount)} klik`}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Pending (sudah direkonsiliasi)</dt><dd className="font-black">{formatIdr(data.summary.estimated_earnings)}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Menunggu validasi</dt><dd className="font-black">{awaitingAmount !== undefined ? formatIdr(Number(awaitingAmount)) : `${formatNumber(awaitingCount)} klik`}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Pending (sudah terverifikasi)</dt><dd className="font-black">{formatIdr(data.summary.estimated_earnings)}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Terkonfirmasi</dt><dd className="font-black">{formatIdr(data.summary.confirmed_earnings)}</dd></div>
             {rejectedClicks > 0 && (
-              <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Ditolak rekonsiliasi</dt><dd className="font-black">{formatNumber(rejectedClicks)} klik</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Tidak lolos validasi</dt><dd className="font-black">{formatNumber(rejectedClicks)} klik</dd></div>
             )}
             <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Total lifetime</dt><dd className="font-black">{formatIdr(data.summary.lifetime_earnings)}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-slate-500 dark:text-slate-400">Raw visit</dt><dd className="font-black">{formatNumber(data.summary.raw_visits)}</dd></div>
@@ -636,23 +635,22 @@ export function WalletPage() {
       <PageHeader
         eyebrow="Keuangan publisher"
         title="Wallet & earning"
-        description="Klik kandidat menunggu rekonsiliasi pendapatan provider (biasanya H+1). Yang lolos masuk saldo pending, lalu ke saldo tersedia setelah konfirmasi admin melalui ledger."
+        description="Klik kandidat menunggu tahap validasi (biasanya H+1). Yang lolos masuk saldo pending, lalu ke saldo tersedia setelah konfirmasi admin melalui ledger."
         action={<Link className={primaryButtonClass} to="/withdrawals">Ajukan withdrawal</Link>}
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Saldo tersedia" value={formatIdr(data.wallet.available_balance)} hint={`Minimum withdrawal ${formatIdr(data.minimum_withdrawal_idr)}`} icon={<WalletCards className="h-5 w-5" />} />
-        <StatCard label="Saldo pending" value={formatIdr(data.wallet.pending_balance)} hint="Sudah lolos rekonsiliasi, menunggu konfirmasi admin." icon={<BadgeDollarSign className="h-5 w-5" />} />
-        <StatCard label="Menunggu rekonsiliasi" value={awaitingAmount !== undefined ? formatIdr(Number(awaitingAmount)) : `${formatNumber(awaitingCount)} klik`} hint={`${formatNumber(awaitingCount)} klik kandidat; nominal ditentukan setelah laporan pendapatan provider direkonsiliasi, biasanya H+1. Terpisah dari saldo pending dan belum bisa ditarik.`} icon={<Hourglass className="h-5 w-5" />} />
+        <StatCard label="Saldo pending" value={formatIdr(data.wallet.pending_balance)} hint="Sudah lolos tahap validasi, menunggu konfirmasi admin." icon={<BadgeDollarSign className="h-5 w-5" />} />
+        <StatCard label="Menunggu validasi" value={awaitingAmount !== undefined ? formatIdr(Number(awaitingAmount)) : `${formatNumber(awaitingCount)} klik`} hint={`${formatNumber(awaitingCount)} klik kandidat; earning masuk setelah tahap validasi selesai, biasanya H+1. Terpisah dari saldo pending dan belum bisa ditarik.`} icon={<Hourglass className="h-5 w-5" />} />
         <StatCard label="Saldo tereservasi" value={formatIdr(data.wallet.reserved_balance)} hint="Sedang diajukan untuk withdrawal." icon={<ShieldAlert className="h-5 w-5" />} />
       </div>
 
       <Card className="mt-5 border-cyan-200 bg-cyan-50 dark:border-cyan-400/20 dark:bg-cyan-400/10">
         <p className="text-sm leading-6 text-slate-700 dark:text-slate-200">
-          <strong>Menunggu rekonsiliasi ≠ saldo pending.</strong> Klik kandidat belum punya nominal pasti karena
-          jaringan iklan melaporkan pendapatan secara agregat harian, biasanya baru tersedia H+1. Setelah
-          direkonsiliasi dan lolos ambang, earning masuk saldo pending; setelah admin mengonfirmasi, barulah menjadi
-          saldo tersedia yang bisa ditarik.
-          {rejectedClicks > 0 && <> Saat ini {formatNumber(rejectedClicks)} klik tercatat ditolak rekonsiliasi.</>}
+          <strong>Menunggu validasi ≠ saldo pending.</strong> Klik kandidat belum menjadi earning sampai
+          tahap validasi periode selesai, biasanya H+1. Setelah lolos validasi, earning masuk saldo pending;
+          setelah admin mengonfirmasi, barulah menjadi saldo tersedia yang bisa ditarik.
+          {rejectedClicks > 0 && <> Saat ini {formatNumber(rejectedClicks)} klik tercatat tidak lolos validasi.</>}
         </p>
       </Card>
 
@@ -660,7 +658,7 @@ export function WalletPage() {
         <Card>
           <h2 className="mb-5 text-lg font-black text-slate-950 dark:text-white">Earning terbaru</h2>
           {data.earnings.length === 0 ? (
-            <EmptyState title="Belum ada earning" description="Klik kandidat pertama akan muncul di sini berstatus menunggu rekonsiliasi, lalu menjadi pending setelah pendapatan provider direkonsiliasi (biasanya H+1)." />
+            <EmptyState title="Belum ada earning" description="Klik kandidat pertama akan muncul di sini berstatus menunggu validasi, lalu menjadi pending setelah lolos tahap validasi (biasanya H+1)." />
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-white/10">
               {data.earnings.map((earning) => (
@@ -668,7 +666,7 @@ export function WalletPage() {
                   <div>
                     <p className="font-black text-slate-950 dark:text-white">
                       {earning.status === 'awaiting_reconciliation' && Number(earning.amount) === 0
-                        ? 'Nominal menunggu rekonsiliasi'
+                        ? 'Menunggu validasi'
                         : formatIdr(earning.amount)}
                     </p>
                     <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -1054,7 +1052,7 @@ export function RulesPage() {
         'Pelanggaran hak cipta: film, musik, software, ebook, atau aset bajakan.',
         'Spam: menyebar tautan massal tanpa izin, komentar spam, pesan berantai, dan clickbait yang menipu isi tujuan.',
         'URL tujuan yang menipu pengunjung, misalnya menjanjikan hadiah/uang tetapi mengarah ke halaman lain.',
-        'Shortlink berantai: mengarahkan ke shortlink DinozLink lain, URL shortener lain untuk menumpuk iklan, atau redirect berputar.',
+        'Shortlink berantai: mengarahkan ke shortlink DinozLink lain, URL shortener lain untuk menumpuk halaman perantara, atau redirect berputar.',
         'Alias yang menyerupai merek, instansi, atau orang lain untuk menipu (mis. nama bank, pemerintah, marketplace).',
         'Halaman tujuan berisi pop-up/popunder paksa, auto-download, mining, atau script berbahaya.',
       ],
@@ -1088,9 +1086,9 @@ export function RulesPage() {
       notes: [
         'Kunjungan mentah: semua pembukaan shortlink, termasuk bot dan klik berulang.',
         'Klik kandidat: pengunjung asli yang menyelesaikan seluruh halaman perantara dan lolos anti-fraud. Ini belum uang.',
-        'Klik valid dan earning lahir setelah pendapatan iklan benar-benar masuk dan direkonsiliasi, biasanya H+1 mengikuti laporan penyedia iklan.',
-        'Rata-rata pendapatan per klik di bawah ambang minimum membuat kandidat ditolak; kredit earning dibatasi sebagian dari pendapatan per klik agar pool tidak minus.',
-        'Tarif member Rp35 per klik valid hasil rekonsiliasi (CPM Rp35.000). Klik kandidat yang pendapatan iklannya di bawah ambang tidak menghasilkan earning.',
+        'Klik terverifikasi dan earning masuk saldo pending setelah tahap validasi periode selesai, biasanya H+1.',
+        'Klik kandidat yang tidak lolos pemeriksaan pada tahap validasi tidak menghasilkan earning.',
+        'Tarif member Rp35 per klik terverifikasi (CPM Rp35.000). Klik kandidat yang tidak lolos validasi tidak menghasilkan earning.',
         'Earning dari klik yang terbukti curang dapat dibatalkan, termasuk yang sudah masuk saldo pending.',
       ],
     },
@@ -1139,7 +1137,7 @@ export function RulesPage() {
       id: 'perubahan',
       title: '8. Perubahan aturan',
       notes: [
-        'Aturan ini dapat diperbarui mengikuti kebijakan jaringan iklan dan hukum yang berlaku.',
+        'Aturan ini dapat diperbarui mengikuti kebijakan layanan dan hukum yang berlaku.',
         'Perubahan penting diumumkan melalui dashboard atau landing page. Melanjutkan memakai DinozLink berarti menyetujui aturan terbaru.',
         'Bila ada aturan yang belum jelas, tanyakan ke admin sebelum melakukannya — ketidaktahuan tidak membatalkan sanksi.',
       ],
@@ -1157,7 +1155,7 @@ export function RulesPage() {
         <p className="text-sm font-semibold leading-7 text-slate-700 dark:text-slate-200">
           Ringkasnya: bagikan tautan sah ke pengunjung asli, jangan klik sendiri, jangan pakai bot/VPN untuk
           mengakali hitungan, dan jangan arahkan tautan ke konten terlarang. Satu pengunjung dihitung satu klik
-          terhitung per link per 24 jam; earning lahir dari pendapatan iklan nyata setelah rekonsiliasi, bukan
+          terhitung per link per 24 jam; earning masuk setelah klik lolos tahap validasi, bukan
           dari jumlah klik semata.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">

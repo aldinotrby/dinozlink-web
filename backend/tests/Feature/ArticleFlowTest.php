@@ -306,7 +306,7 @@ class ArticleFlowTest extends TestCase
         $link = $this->makeLink(User::factory()->create(), 'iklan123');
         $this->visit($link)->assertOk()
             ->assertSee('IKLAN-ARTIKEL-AKTIF', false)
-            ->assertSee('<span class="ad-slot-label">Iklan</span>', false)
+            ->assertSee('<span class="ad-slot-label">Konten tambahan</span>', false)
             ->assertDontSee('IKLAN-ARTIKEL-NONAKTIF', false);
 
         $this->get('/')->assertOk()
@@ -330,10 +330,10 @@ class ArticleFlowTest extends TestCase
 
     public function test_landing_and_article_without_slots_have_no_ad_label(): void
     {
-        $this->get('/')->assertOk()->assertDontSee('<span class="ad-slot-label">Iklan</span>', false);
+        $this->get('/')->assertOk()->assertDontSee('<span class="ad-slot-label">Konten tambahan</span>', false);
 
         $link = $this->makeLink(User::factory()->create(), 'tanpaiklan1');
-        $this->visit($link)->assertOk()->assertDontSee('<span class="ad-slot-label">Iklan</span>', false);
+        $this->visit($link)->assertOk()->assertDontSee('<span class="ad-slot-label">Konten tambahan</span>', false);
     }
 
     public function test_ad_preview_shows_active_slots_with_noindex(): void
