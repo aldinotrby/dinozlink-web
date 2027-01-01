@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Services\ArticleCoverService;
 use App\Models\Article;
 use App\Models\MonetizationSession;
 use App\Models\Shortlink;
@@ -452,7 +453,7 @@ class RedirectController extends Controller
                     'title' => $article->title,
                     'excerpt' => $article->excerpt,
                     'body' => $article->body,
-                    'cover_url' => $article->cover_url,
+                    'cover_url' => ArticleCoverService::displayUrl($article->cover_url),
                     'author_name' => $article->author_name,
                     'published_at' => $article->published_at ?? $article->updated_at,
                 ];
