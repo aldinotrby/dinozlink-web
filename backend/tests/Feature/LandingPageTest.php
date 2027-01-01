@@ -46,6 +46,9 @@ class LandingPageTest extends TestCase
             ->assertSee('Rp35.000', false)
             ->assertSee('Rp35', false)
             ->assertSee('50.000 klik valid = Rp1.750.000', false)
+            ->assertSee('Negara berlaku', false)
+            ->assertSee('Semua negara', false)
+            ->assertSee('berlaku sama untuk trafik dari negara mana pun', false)
             ->assertSee('Tidak semua klik', false)
             ->assertSee('Klik kandidat', false)
             ->assertSee('Untuk siapa', false)
@@ -90,6 +93,7 @@ class LandingPageTest extends TestCase
     {
         $this->get('/legal/payment')
             ->assertOk()
+            ->assertSee('berlaku sama untuk trafik dari negara mana pun', false)
             ->assertSee('images/logo-dinozlink.svg', false)
             ->assertDontSee('gradient', false);
 

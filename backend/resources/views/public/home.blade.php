@@ -346,10 +346,11 @@
             <span class="eyebrow">Tarif member &amp; pembayaran</span>
             <div class="stat"><span>CPM member</span><b>Rp{{ number_format((float) $cpmSample, 0, ',', '.') }}</b></div>
             <div class="stat"><span>Per klik valid</span><b>Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }}</b></div>
+            <div class="stat"><span>Negara berlaku</span><b>Semua negara</b></div>
             <div class="stat"><span>Minimum withdrawal</span><b>Rp{{ number_format((float) $minimumWithdrawal, 0, ',', '.') }}</b></div>
             <div class="stat"><span>Metode payout</span><b>Bank / e-wallet manual</b></div>
             <div class="stat"><span>Status earning awal</span><b>Pending</b></div>
-            <div class="notice"><strong>Catatan jujur:</strong> member menerima Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik yang lolos tahap validasi. Klik kandidat yang tidak lolos validasi tidak menghasilkan earning, dan earning menjadi saldo tersedia setelah dikonfirmasi admin. Baca <a href="{{ route('legal', 'payment') }}" style="font-weight:800;text-decoration:underline">kebijakan pembayaran</a> untuk detailnya.</div>
+            <div class="notice"><strong>Catatan jujur:</strong> CPM Rp{{ number_format((float) $cpmSample, 0, ',', '.') }} (Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik valid) berlaku sama untuk trafik dari negara mana pun. Member menerima Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik yang lolos tahap validasi. Klik kandidat yang tidak lolos validasi tidak menghasilkan earning, dan earning menjadi saldo tersedia setelah dikonfirmasi admin. Baca <a href="{{ route('legal', 'payment') }}" style="font-weight:800;text-decoration:underline">kebijakan pembayaran</a> untuk detailnya.</div>
         </aside>
     </div>
 </section>
@@ -454,7 +455,7 @@
     <div class="faq">
         <details class="reveal">
             <summary>Apakah CPM Rp{{ number_format((float) $cpmSample, 0, ',', '.') }} dibayar untuk semua klik?<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-            <div class="answer"><p>Tidak semua klik. CPM tersebut setara Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik terverifikasi. Klik awal berstatus kandidat; earning hanya masuk pending setelah klik lolos tahap validasi periode.</p></div>
+            <div class="answer"><p>Tidak semua klik. CPM tersebut setara Rp{{ number_format((float) $cpmSample / 1000, 0, ',', '.') }} per klik terverifikasi. Klik awal berstatus kandidat; earning hanya masuk pending setelah klik lolos tahap validasi periode. Tarif ini berlaku sama untuk trafik dari negara mana pun.</p></div>
         </details>
         <details class="reveal">
             <summary>Apa bedanya klik kandidat dan klik valid?<span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
