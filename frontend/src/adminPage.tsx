@@ -1228,8 +1228,8 @@ function AdsSection({ notify, refreshOverview }: SectionProps) {
             <div className="min-w-0">
               <h3 className="font-black text-slate-950 dark:text-white">Preset 3 penyedia per artikel</h3>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                Satu klik membuat 12 slot nonaktif siap tempel script: tiap artikel berisi Monetag, HilltopAds, dan
-                Adsterra dengan jenis iklan berbeda, tanpa popunder. Slot yang sudah ada tidak ditimpa, dan slot
+                Satu klik membuat 11 slot nonaktif siap tempel script: tiap artikel berisi Monetag, HilltopAds, dan
+                Adsterra dengan jenis iklan berbeda, final 1 slot ringan, landing 1 iklan ringan, tanpa popunder. Slot yang sudah ada tidak ditimpa, dan slot
                 preset tidak bisa diaktifkan sebelum script asli ditempel.
               </p>
             </div>

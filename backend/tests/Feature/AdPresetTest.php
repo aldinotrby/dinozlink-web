@@ -24,17 +24,17 @@ class AdPresetTest extends TestCase
         ]);
     }
 
-    public function test_admin_creates_twelve_inactive_preset_slots_without_popunder(): void
+    public function test_admin_creates_eleven_inactive_preset_slots_without_popunder(): void
     {
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)
             ->postJson('/api/admin/ad-slots/preset')
             ->assertOk()
-            ->assertJsonPath('data.created_count', 12)
+            ->assertJsonPath('data.created_count', 11)
             ->assertJsonPath('data.skipped_count', 0);
 
-        $this->assertSame(12, AdSlot::query()->count());
+        $this->assertSame(11, AdSlot::query()->count());
         $this->assertSame(0, AdSlot::query()->where('is_active', true)->count());
         $this->assertSame(0, AdSlot::query()->where('ad_type', 'popunder')->count());
         foreach (['article_1', 'article_2', 'article_3'] as $placement) {
@@ -44,7 +44,11 @@ class AdPresetTest extends TestCase
             $this->assertCount(3, $slots->pluck('ad_type')->unique(), $placement.' harus 3 jenis berbeda');
         }
         $this->assertSame(1, AdSlot::query()->where('placement', 'final')->count());
-        $this->assertSame(2, AdSlot::query()->where('placement', 'landing')->count());
+        $landing = AdSlot::query()->where('placement', 'landing')->get();
+        $this->assertCount(1, $landing);
+        $this->assertSame('Adsterra', $landing[0]->platform);
+        $this->assertSame('native', $landing[0]->ad_type);
+        $this->assertSame('middle', $landing[0]->position);
         $this->assertTrue(AdSlot::query()->get()->every(fn (AdSlot $slot): bool => $slot->isPlaceholder()));
         $this->assertDatabaseHas('audit_logs', ['action' => 'ad_slot.preset_created', 'actor_id' => $admin->id]);
     }
@@ -62,9 +66,10 @@ class AdPresetTest extends TestCase
             ->postJson('/api/admin/ad-slots/preset')
             ->assertOk()
             ->assertJsonPath('data.created_count', 0)
-            ->assertJsonPath('data.skipped_count', 12);
+            ->assertJsonPath('data.skipped_count', 11);
 
-        $this->assertSame(12, AdSlot::query()->count());
+        $this->assertSame(11, AdSlot::query()->count());
+        $this->assertSame(1, AdSlot::query()->where('placement', 'landing')->count());
         $slot->refresh();
         $this->assertStringContainsString('asli.js', $slot->code);
         $this->assertTrue((bool) $slot->is_active);
@@ -82,7 +87,7 @@ class AdPresetTest extends TestCase
         $this->actingAs($admin)
             ->postJson('/api/admin/ad-slots/preset')
             ->assertOk()
-            ->assertJsonPath('data.created_count', 11)
+            ->assertJsonPath('data.created_count', 10)
             ->assertJsonPath('data.skipped_count', 1);
 
         $manual = AdSlot::query()->where('name', 'Slot manual saya')->firstOrFail();
@@ -132,6 +137,47 @@ class AdPresetTest extends TestCase
         $this->assertCount(0, app(AdSlotService::class)->activeSlots('article_1'));
     }
 
+    public function test_migration_removes_old_landing_placeholder_but_keeps_real_script(): void
+    {
+        AdSlot::query()->create([
+            'placement' => 'landing', 'name' => 'Preset · Landing · Monetag Banner',
+            'platform' => 'Monetag', 'ad_type' => 'banner', 'position' => 'bottom',
+            'render_mode' => 'page_script', 'code' => AdSlot::PLACEHOLDER_CODE,
+            'is_active' => false, 'sort_order' => 20,
+        ]);
+
+        $migration = require database_path('migrations/2027_01_01_160000_single_light_landing_preset.php');
+        $migration->up();
+
+        $this->assertSame(0, AdSlot::query()->where('placement', 'landing')->count());
+
+        // Slot yang sudah berisi script asli admin tidak disentuh.
+        $real = AdSlot::query()->create([
+            'placement' => 'landing', 'name' => 'Landing Monetag asli',
+            'platform' => 'Monetag', 'ad_type' => 'banner', 'position' => 'bottom',
+            'render_mode' => 'page_script',
+            'code' => '<script src="https://example.test/landing-asli.js"></script>',
+            'is_active' => true, 'sort_order' => 20,
+        ]);
+        $migration->up();
+
+        $real->refresh();
+        $this->assertStringContainsString('landing-asli.js', $real->code);
+        $this->assertTrue((bool) $real->is_active);
+
+        // Klik preset sesudahnya tidak membuat slot landing kedua lagi:
+        // hanya Adsterra Native yang dibuat, Monetag asli dibiarkan.
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->postJson('/api/admin/ad-slots/preset')->assertOk();
+        $this->actingAs($admin)
+            ->postJson('/api/admin/ad-slots/preset')
+            ->assertOk()
+            ->assertJsonPath('data.created_count', 0)
+            ->assertJsonPath('data.skipped_count', 11);
+        $this->assertSame(1, AdSlot::query()
+            ->where('placement', 'landing')->where('platform', 'Adsterra')->count());
+    }
+
     public function test_member_cannot_create_preset_and_index_reports_preset_status(): void
     {
         $member = User::factory()->create();
@@ -142,7 +188,8 @@ class AdPresetTest extends TestCase
         $this->actingAs($admin)->postJson('/api/admin/ad-slots/preset')->assertOk();
         $response = $this->actingAs($admin)->getJson('/api/admin/ad-slots')->assertOk();
         $preset = $response->json('meta.preset');
-        $this->assertCount(12, $preset);
+        $this->assertCount(11, $preset);
+        $this->assertCount(1, array_filter($preset, fn (array $item): bool => $item['placement'] === 'landing'));
         $this->assertSame('awaiting_script', $preset[0]['status']);
         $this->assertGreaterThanOrEqual(1, AuditLog::query()->where('action', 'ad_slot.preset_created')->count());
     }
