@@ -203,6 +203,8 @@ export type AdType =
   | 'native'
   | 'social_bar'
   | 'vignette'
+  | 'in_page_push'
+  | 'interstitial'
   | 'popunder'
   | 'direct_link'
   | 'iframe'
@@ -223,10 +225,23 @@ export interface AdSlot {
   render_mode: AdRenderMode
   code: string
   is_active: boolean
+  is_placeholder: boolean
   sort_order: number
   notes: string | null
   created_at: string | null
   updated_at: string | null
+}
+
+export interface AdPresetItem {
+  placement: AdPlacement
+  name: string
+  platform: string
+  ad_type: AdType
+  position: AdPosition
+  sort_order: number
+  notes: string
+  status: 'missing' | 'awaiting_script' | 'filled' | 'active'
+  slot_id: string | null
 }
 
 /* ---------- Bantuan ---------- */

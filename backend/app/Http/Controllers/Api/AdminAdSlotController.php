@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AdSlot;
 use App\Models\AuditLog;
+use App\Services\AdPresetService;
 use App\Services\Presenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +29,7 @@ class AdminAdSlotController extends Controller
             'meta' => [
                 'placements' => AdSlot::PLACEMENTS,
                 'max_active_per_placement' => AdSlot::MAX_ACTIVE_PER_PLACEMENT,
+                'preset' => AdPresetService::status(),
             ],
         ]);
     }
@@ -35,6 +37,8 @@ class AdminAdSlotController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $this->validateSlot($request, partial: false);
+
+        $this->assertActivatable((bool) ($data['is_active'] ?? false), (string) $data['code']);
 
         $slot = DB::transaction(function () use ($request, $data): AdSlot {
             $this->assertActiveLimit($data['placement'], (bool) ($data['is_active'] ?? false));
@@ -66,6 +70,7 @@ class AdminAdSlotController extends Controller
             $locked = AdSlot::query()->whereKey($slot->id)->lockForUpdate()->firstOrFail();
             $placement = $data['placement'] ?? $locked->placement;
             $isActive = array_key_exists('is_active', $data) ? (bool) $data['is_active'] : (bool) $locked->is_active;
+            $this->assertActivatable($isActive, (string) ($data['code'] ?? $locked->code));
             $this->assertActiveLimit($placement, $isActive, excludeId: $locked->id);
 
             $old = $this->auditMeta($locked);
@@ -81,6 +86,52 @@ class AdminAdSlotController extends Controller
             'data' => Presenter::adSlot($slot),
             'message' => 'Slot iklan diperbarui.',
         ]);
+    }
+
+    /**
+     * Buat preset 3 penyedia per artikel (tanpa popunder): 12 slot
+     * nonaktif ber-placeholder siap tempel script. Idempotent dan
+     * tidak menimpa slot/script yang sudah ada.
+     */
+    public function preset(Request $request, AdPresetService $presets): JsonResponse
+    {
+        $result = DB::transaction(function () use ($request, $presets): array {
+            $result = $presets->createMissing($request->user()->id);
+            $this->audit($request, 'ad_slot.preset_created', null, null, [
+                'created' => array_map(fn (AdSlot $slot): string => $slot->name, $result['created']),
+                'created_count' => count($result['created']),
+                'skipped_count' => count($result['skipped']),
+            ]);
+
+            return $result;
+        });
+
+        $created = count($result['created']);
+        $skipped = count($result['skipped']);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'created' => array_map(fn (AdSlot $slot): array => Presenter::adSlot($slot), $result['created']),
+                'created_count' => $created,
+                'skipped_count' => $skipped,
+                'skipped' => array_map(fn (array $item): string => $item['name'], $result['skipped']),
+                'preset' => AdPresetService::status(),
+            ],
+            'message' => $created > 0
+                ? "Preset dibuat: {$created} slot baru nonaktif siap tempel script, {$skipped} dilewati karena sudah ada."
+                : "Preset sudah lengkap: 0 slot baru, {$skipped} slot sudah ada dan tidak diubah.",
+        ]);
+    }
+
+    /** Slot aktif wajib berisi script asli, bukan placeholder preset. */
+    private function assertActivatable(bool $willBeActive, string $code): void
+    {
+        if ($willBeActive && AdSlot::isPlaceholderCode($code)) {
+            throw ValidationException::withMessages([
+                'code' => 'Slot belum bisa diaktifkan: tempel script asli penyedia iklan terlebih dahulu, ganti placeholder preset.',
+            ]);
+        }
     }
 
     public function destroy(Request $request, string $publicId): JsonResponse
