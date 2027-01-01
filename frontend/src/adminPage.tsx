@@ -12,6 +12,7 @@ import {
   Landmark,
   LayoutDashboard,
   LifeBuoy,
+  ImagePlus,
   Link2,
   LogOut,
   MailCheck,
@@ -1658,6 +1659,56 @@ function ArticleCard({
     is_published: article.is_published,
   })
   const [saving, setSaving] = useState(false)
+  // Tepat 2 opsi sampul: upload gambar atau URL gambar.
+  const isUploadedCover = (article.cover_url ?? '').includes('/storage/article-covers/')
+  const [coverMode, setCoverMode] = useState<'upload' | 'url'>(isUploadedCover || !article.cover_url ? 'upload' : 'url')
+  const [coverFile, setCoverFile] = useState<File | null>(null)
+  const [coverPreview, setCoverPreview] = useState<string | null>(null)
+  const [coverBroken, setCoverBroken] = useState(false)
+  const [coverBusy, setCoverBusy] = useState(false)
+
+  function pickCoverFile(file: File | null) {
+    setCoverFile(file)
+    setCoverBroken(false)
+    setCoverPreview((old) => {
+      if (old) URL.revokeObjectURL(old)
+      return file ? URL.createObjectURL(file) : null
+    })
+  }
+
+  async function uploadCover() {
+    if (!coverFile) return
+    setCoverBusy(true)
+    try {
+      const body = new FormData()
+      body.append('cover', coverFile)
+      const response = await api<Article>(`/api/admin/articles/${article.id}/cover`, { method: 'POST', body })
+      setForm({ ...form, cover_url: response.data.cover_url ?? '' })
+      pickCoverFile(null)
+      notify(`Sampul artikel tahap ${article.stage} terupload.`)
+      await onSaved()
+    } catch (err) {
+      notify(errMsg(err, 'Upload sampul gagal.'), true)
+    } finally {
+      setCoverBusy(false)
+    }
+  }
+
+  async function deleteCover() {
+    if (!window.confirm(`Hapus gambar sampul artikel tahap ${article.stage}?`)) return
+    setCoverBusy(true)
+    try {
+      await api(`/api/admin/articles/${article.id}/cover`, { method: 'DELETE' })
+      setForm({ ...form, cover_url: '' })
+      pickCoverFile(null)
+      notify(`Sampul artikel tahap ${article.stage} dihapus.`)
+      await onSaved()
+    } catch (err) {
+      notify(errMsg(err, 'Sampul gagal dihapus.'), true)
+    } finally {
+      setCoverBusy(false)
+    }
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -1670,7 +1721,7 @@ function ArticleCard({
           slug: form.slug.trim(),
           excerpt: form.excerpt.trim() || null,
           body: form.body,
-          cover_url: form.cover_url.trim() || null,
+          cover_url: coverMode === 'url' ? form.cover_url.trim() || null : article.cover_url,
           author_name: form.author_name.trim() || null,
           is_published: form.is_published,
         }),
@@ -1745,22 +1796,83 @@ function ArticleCard({
           </p>
         </div>
         <div>
-          <label className={labelClass} htmlFor={`article-cover-${article.id}`}>URL gambar sampul</label>
-          <input
-            id={`article-cover-${article.id}`}
-            className={inputClass}
-            type="url"
-            value={form.cover_url}
-            onChange={(e) => setForm({ ...form, cover_url: e.target.value })}
-            placeholder="https://.../sampul.jpg"
-          />
-          {form.cover_url && (
+          <span className={labelClass}>Gambar sampul</span>
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Opsi gambar sampul">
+            {([
+              { value: 'upload', label: 'Upload gambar' },
+              { value: 'url', label: 'URL gambar' },
+            ] as const).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={coverMode === option.value}
+                onClick={() => { setCoverMode(option.value); setCoverBroken(false) }}
+                className={`rounded-2xl border px-3 py-2.5 text-sm font-black transition ${coverMode === option.value ? 'border-cyan-600 bg-cyan-600 text-white dark:border-cyan-400 dark:bg-cyan-500' : 'border-slate-200 bg-white text-slate-600 hover:border-cyan-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
+          {coverMode === 'upload' ? (
+            <div className="mt-3 space-y-3">
+              <label className={`${secondaryButtonClass} flex w-full cursor-pointer items-center justify-center gap-2`}>
+                <ImagePlus className="h-4 w-4" />
+                {coverFile ? coverFile.name : 'Pilih gambar dari komputer/HP'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                  className="sr-only"
+                  onChange={(e) => pickCoverFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                JPG, PNG, atau WebP, maksimal 5 MB. Pratinjau tampil sebelum diupload.
+              </p>
+              {coverFile && (
+                <button type="button" className={`${primaryButtonClass} w-full`} disabled={coverBusy} onClick={() => void uploadCover()}>
+                  {coverBusy ? 'Mengupload...' : 'Upload gambar ini'}
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="mt-3">
+              <label className={labelClass} htmlFor={`article-cover-${article.id}`}>URL gambar sampul</label>
+              <input
+                id={`article-cover-${article.id}`}
+                className={inputClass}
+                type="url"
+                value={form.cover_url}
+                onChange={(e) => { setForm({ ...form, cover_url: e.target.value }); setCoverBroken(false) }}
+                placeholder="https://.../sampul.jpg"
+              />
+              <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                Harus alamat file gambar langsung berakhiran .jpg, .png, atau .webp — bukan halaman
+                pencarian gambar. Klik kanan gambarnya lalu pilih &quot;Salin alamat gambar&quot;.
+              </p>
+            </div>
+          )}
+
+          {(coverPreview || form.cover_url) && !coverBroken ? (
             <img
-              src={form.cover_url}
+              src={coverPreview ?? form.cover_url}
               alt={`Sampul artikel tahap ${article.stage}`}
               className="mt-3 aspect-video w-full rounded-2xl object-cover"
               loading="lazy"
+              onError={() => setCoverBroken(true)}
             />
+          ) : (coverPreview || form.cover_url) ? (
+            <div className="mt-3 flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-sky-50 text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+              <img src="/logo-dinozlink.svg" alt="" className="h-14 w-auto object-contain" />
+              Sampul belum tersedia
+            </div>
+          ) : null}
+
+          {article.cover_url && (
+            <button type="button" className={`${dangerButtonClass} mt-3 w-full`} disabled={coverBusy} onClick={() => void deleteCover()}>
+              Hapus sampul
+            </button>
           )}
         </div>
         <div>

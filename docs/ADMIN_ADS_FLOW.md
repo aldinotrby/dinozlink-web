@@ -140,3 +140,15 @@ setelah rekonsiliasi memenuhi ambang (valid ≥ Rp60/klik, tolak
 < Rp50/klik, tahan Rp50–59,99/klik) dan kredit dibatasi
 `min(CPM/1000, rata-rata × 70%)`. Earning berstatus pending sampai
 dikonfirmasi admin. Lihat `docs/MONETIZATION_VALIDATION.md`.
+
+## Gambar sampul artikel
+
+Di Panel Admin → Artikel, tiap tahap punya tepat 2 opsi sampul:
+**Upload gambar** (file JPG/PNG/WebP maks. 5 MB dari komputer/HP,
+pratinjau sebelum upload, bisa diganti/dihapus) atau **URL gambar**
+(alamat file gambar langsung berakhiran .jpg/.png/.webp; URL halaman
+pencarian seperti Google imgres ditolak). File upload tersimpan di
+`storage/app/public/article-covers` dengan nama acak dan ter-audit;
+jalankan `php artisan storage:link` sekali di server agar gambar
+bisa diakses pengunjung. Sampul yang gagal dimuat menampilkan
+placeholder "Sampul belum tersedia".
