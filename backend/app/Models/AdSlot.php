@@ -14,9 +14,25 @@ class AdSlot extends Model
     public const POSITIONS = ['top', 'middle', 'bottom', 'sticky_bottom', 'sidebar'];
 
     public const AD_TYPES = [
-        'banner', 'native', 'social_bar', 'vignette', 'popunder',
-        'direct_link', 'iframe', 'script', 'html_sponsor',
+        'banner', 'native', 'social_bar', 'vignette', 'in_page_push',
+        'interstitial', 'popunder', 'direct_link', 'iframe', 'script',
+        'html_sponsor',
     ];
+
+    /** Kode placeholder slot preset: belum ada script asli penyedia. */
+    public const PLACEHOLDER_CODE = '<!-- PRESET DINOZLINK: tempel script asli penyedia iklan di sini, ganti seluruh baris ini. -->';
+
+    public function isPlaceholder(): bool
+    {
+        return self::isPlaceholderCode((string) $this->code);
+    }
+
+    public static function isPlaceholderCode(string $code): bool
+    {
+        $trimmed = trim($code);
+
+        return $trimmed === '' || str_contains($trimmed, 'PRESET DINOZLINK');
+    }
 
     public const RENDER_MODES = ['page_script', 'iframe'];
 

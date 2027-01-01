@@ -70,6 +70,7 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
                 Route::get('/audit-logs', [AdminController::class, 'auditLogs']);
                 Route::get('/ad-slots', [AdminAdSlotController::class, 'index']);
                 Route::post('/ad-slots', [AdminAdSlotController::class, 'store']);
+                Route::post('/ad-slots/preset', [AdminAdSlotController::class, 'preset']);
                 Route::patch('/ad-slots/{publicId}', [AdminAdSlotController::class, 'update']);
                 Route::delete('/ad-slots/{publicId}', [AdminAdSlotController::class, 'destroy']);
                 Route::get('/help-channels', [AdminHelpChannelController::class, 'index']);
