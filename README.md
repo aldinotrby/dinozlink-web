@@ -1,10 +1,10 @@
 # DinozLink
 
-![Versi](https://img.shields.io/badge/versi-1.2.1-0e8fa8)
+![Versi](https://img.shields.io/badge/versi-1.3.0-0e8fa8)
 
 DinozLink adalah platform shortlink termonetisasi untuk publisher Indonesia, terinspirasi model SafelinkU/ArahLink tetapi dibangun dengan statistik transparan, ledger saldo append-only, dan payout manual.
 
-> **Status:** v1.2.1 — dapat dijalankan dan diuji secara lokal. Domain produksi dan hosting **belum aktif**. Tarif member bawaan adalah **CPM Rp35.000 per 1.000 klik valid hasil rekonsiliasi (Rp35 per klik)**; earning hanya lahir setelah pendapatan penyedia iklan direkonsiliasi dan memenuhi ambang. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+> **Status:** v1.3.0 — dapat dijalankan dan diuji secara lokal. Domain produksi dan hosting **belum aktif**. Tarif member bawaan adalah **CPM Rp35.000 per 1.000 klik valid hasil rekonsiliasi (Rp35 per klik)**; earning hanya lahir setelah pendapatan penyedia iklan direkonsiliasi dan memenuhi ambang. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
 ## Arsitektur
 
@@ -366,7 +366,10 @@ frontend sebagai `feature/frontend-*`, dan perubahan API + UI sebagai
 
 ## Dokumentasi lanjutan
 
-- [Validasi monetisasi dan ekonomi CPM](docs/MONETIZATION_VALIDATION.md) — shortlist jaringan/sponsor, risiko, model break-even, dan urutan uji. Belum ada akun jaringan yang didaftarkan.
+- [Validasi monetisasi dan ekonomi CPM](docs/MONETIZATION_VALIDATION.md) — shortlist jaringan/sponsor, risiko, model break-even, dan urutan uji.
+- [Preset iklan, admin, dan alur artikel](docs/ADMIN_ADS_FLOW.md) — preset 3 penyedia per artikel tanpa popunder, slot iklan panel admin, dan alur 3 artikel + final.
+- [Panduan daftar Adsterra](docs/ADSTERRA_SIGNUP.md) — langkah pendaftaran publisher, verifikasi domain, unit iklan sesuai preset, kategori yang dimatikan, dan pengungkapan model ke jaringan.
+- [Checklist go-live](docs/LAUNCH_CHECKLIST.md) — urutan domain/VPS, email domain, keamanan, preset iklan, uji trafik kecil, rekonsiliasi, dan payout, dengan penanda yang butuh uang/akun pemilik.
 - [Anti-fraud klik](docs/ANTI_FRAUD.md) — deduplikasi 1 klik terhitung per link per pengunjung per 24 jam berlapis IP/perangkat/fingerprint.
 - [Login Google](docs/GOOGLE_LOGIN.md) — langkah membuat OAuth Client ID dan mengaktifkan tombol Masuk dengan Google.
 - [Keamanan akun](docs/ACCOUNT_SECURITY.md) — verifikasi email OTP, syarat withdrawal, reset kata sandi, 2FA admin, Turnstile, SMTP, dan urutan aktivasi enforcement.
