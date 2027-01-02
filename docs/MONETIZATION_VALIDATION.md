@@ -6,7 +6,17 @@
 > pool di atas Rp35/klik kandidat menyetujui semua klik; rata-rata
 > Rp35 atau lebih rendah menyetujui kuota proporsional
 > `floor(pool/Rp70)` minimal 1 klik bila pool positif. Pool Rp0
-> berarti kuota 0.
+> berarti kuota 0. **Pembaruan v1.7.0:** preset aktif mengikuti
+> rekomendasi pemilik 2 Januari 2027 — Artikel 1 Monetag Popunder +
+> Adsterra Social Bar + Native Banner; Artikel 2 Monetag Vignette +
+> In-Page Push + Adsterra Native Banner; Artikel 3 Monetag In-Page
+> Push + Adsterra Social Bar + Native Banner; Final Adsterra Direct
+> Link/Smartlink terpisah dari tombol tujuan; Landing tepat 1 Monetag
+> Popunder ringan (disarankan maksimal 1 kali per pengunjung per 24
+> jam, di luar pool validasi klik). HilltopAds tidak dipakai di preset
+> ini, tetapi tetap pilihan manual/rekonsiliasi. Catatan riset historis
+> di bawah yang menyarankan mulai tanpa popunder adalah konteks awal,
+> bukan preset aktif.
 > Angka break-even historis di bawah tetap konteks riset, bukan tarif aktif.
 > **Tanggal akses sumber:** 26 Desember 2026.
 > **Ruang lingkup:** trafik halaman perantara (*interstitial/countdown*) shortlink
@@ -660,7 +670,7 @@ Riset ini tidak mendaftarkan akun dan tidak mengirim data user.
 ### Sebelum daftar
 
 - [ ] User memilih jaringan pertama dan menyetujui kategori iklan terlarang.
-- [ ] User memutuskan popunder boleh diuji atau dilarang sepenuhnya.
+- [x] User memutuskan popunder dipakai terbatas pada preset v1.7.0 (Artikel 1 + landing ringan); jangan tambah popunder jaringan lain sebelum hasil uji terukur.
 - [ ] Domain aplikasi dan domain redirect produksi sudah final dan HTTPS aktif.
 - [ ] Privacy policy menyebut iklan pihak ketiga, cookie/identifier, dan
       cara menghubungi operator.

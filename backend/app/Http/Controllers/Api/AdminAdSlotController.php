@@ -89,7 +89,7 @@ class AdminAdSlotController extends Controller
     }
 
     /**
-     * Buat preset 3 penyedia per artikel (tanpa popunder): 11 slot
+     * Buat preset rekomendasi Monetag + Adsterra: 11 slot
      * nonaktif ber-placeholder siap tempel script. Idempotent dan
      * tidak menimpa slot/script yang sudah ada.
      */

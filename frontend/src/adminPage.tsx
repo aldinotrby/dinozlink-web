@@ -951,7 +951,7 @@ const AD_TYPES: Array<{ id: AdType; label: string }> = [
   { id: 'in_page_push', label: 'In-Page Push' },
   { id: 'interstitial', label: 'Interstitial' },
   { id: 'popunder', label: 'Popunder' },
-  { id: 'direct_link', label: 'Direct link' },
+  { id: 'direct_link', label: 'Direct Link/Smartlink' },
   { id: 'iframe', label: 'Iframe' },
   { id: 'script', label: 'Script umum' },
   { id: 'html_sponsor', label: 'HTML sponsor langsung' },
@@ -1226,15 +1226,19 @@ function AdsSection({ notify, refreshOverview }: SectionProps) {
         <div className="mt-5 rounded-3xl border border-cyan-200 bg-cyan-50 p-4 dark:border-cyan-400/20 dark:bg-cyan-400/10">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="font-black text-slate-950 dark:text-white">Preset 3 penyedia per artikel</h3>
+              <h3 className="font-black text-slate-950 dark:text-white">Preset rekomendasi 4 halaman + landing</h3>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                Satu klik membuat 11 slot nonaktif siap tempel script: tiap artikel berisi Monetag, HilltopAds, dan
-                Adsterra dengan jenis iklan berbeda, final 1 slot ringan, landing 1 iklan ringan, tanpa popunder. Slot yang sudah ada tidak ditimpa, dan slot
-                preset tidak bisa diaktifkan sebelum script asli ditempel.
+                Satu klik membuat 11 slot nonaktif siap tempel script: Artikel 1 Monetag Popunder + Adsterra Social Bar
+                + Native Banner, Artikel 2 Monetag Vignette + In-Page Push + Adsterra Native Banner, Artikel 3 Monetag
+                In-Page Push + Adsterra Social Bar + Native Banner, Final Adsterra Direct Link/Smartlink sebagai slot
+                sponsor terpisah dari tombol tujuan, dan Landing tepat 1 Monetag Popunder skala ringan (frequency cap
+                paling ringan, disarankan maksimal 1 kali per pengunjung per 24 jam). HilltopAds tidak dipakai di preset
+                ini, tetapi tetap bisa dipilih manual. Slot yang sudah ada tidak ditimpa, dan slot preset tidak bisa
+                diaktifkan sebelum script asli ditempel.
               </p>
             </div>
             <button className={primaryButtonClass} disabled={creatingPreset} onClick={() => void createPreset()}>
-              <Plus className="h-4 w-4" /> {creatingPreset ? 'Membuat preset...' : 'Buat preset 3 penyedia'}
+              <Plus className="h-4 w-4" /> {creatingPreset ? 'Membuat preset...' : 'Buat preset rekomendasi'}
             </button>
           </div>
           {preset.length > 0 && (
