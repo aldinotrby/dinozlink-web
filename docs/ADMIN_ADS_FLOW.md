@@ -72,7 +72,7 @@ Aturan slot:
     script-nya memang harus berjalan di halaman.
   - **Iframe terisolasi** — untuk HTML/banner sponsor biasa agar terpisah
     dari halaman utama.
-- Setiap slot tampil dengan label **Iklan** yang jelas dan jarak aman dari
+- Setiap slot tampil dengan label publik netral **Konten tambahan** yang jelas dan jarak aman dari
   tombol Lanjutkan/tujuan. Jangan memasang iklan yang menyerupai tombol
   navigasi.
 - Hanya tempel script dari penyedia tepercaya: script berjalan di browser
@@ -91,34 +91,44 @@ Aturan slot:
 6. Klik pratinjau untuk memastikan iklan tampil, lalu uji alur shortlink
    dari awal sampai halaman final.
 
-## Preset 3 penyedia per artikel
+## Preset rekomendasi 4 halaman + landing
 
-Panel Admin -> Iklan menyediakan tombol **Buat preset 3 penyedia** yang
-membuat 11 slot nonaktif siap tempel script, tanpa popunder:
+Panel Admin -> Iklan menyediakan tombol **Buat preset rekomendasi**
+yang membuat 11 slot nonaktif siap tempel script:
 
 | Placement | Slot preset |
 | --- | --- |
-| Artikel 1 | Monetag Vignette, HilltopAds In-Page Push, Adsterra Native |
-| Artikel 2 | Adsterra Social Bar, Monetag In-Page Push, HilltopAds Banner |
-| Artikel 3 | HilltopAds In-Page Push, Adsterra Interstitial, Monetag Native |
-| Final | Monetag In-Page Push (satu slot ringan, tidak menutup tombol tujuan) |
-| Landing | Adsterra Native (satu iklan ringan) |
+| Artikel 1 | Monetag Popunder, Adsterra Social Bar, Adsterra Native Banner |
+| Artikel 2 | Monetag Vignette, Monetag In-Page Push, Adsterra Native Banner |
+| Artikel 3 | Monetag In-Page Push, Adsterra Social Bar, Adsterra Native Banner |
+| Final | Adsterra Direct Link/Smartlink sebagai slot sponsor terpisah di bawah tombol tujuan |
+| Landing | Monetag Popunder tepat 1 slot skala ringan |
 
-- Tiap artikel berisi 3 penyedia berbeda dengan jenis iklan berbeda;
-  penyedia dirotasi antarartikel agar frequency cap tidak cepat habis.
+- HilltopAds tidak dipakai di preset ini, tetapi tetap tersedia
+  sebagai pilihan platform manual serta pada rekonsiliasi/payout.
+- Popunder Artikel 1 adalah satu-satunya popunder di alur artikel.
+  Jangan memasang popunder kedua dari jaringan lain sebelum hasil uji
+  popunder yang ada terukur.
+- Popunder landing wajib frequency cap paling ringan, disarankan
+  maksimal 1 kali per pengunjung per 24 jam, dan tidak boleh
+  mengganggu navigasi atau login. Pendapatan landing tetap di luar
+  pool validasi klik secara bawaan.
+- Direct Link/Smartlink final tidak pernah menyamar sebagai tombol
+  Lanjutkan/tujuan: slotnya terpisah, berlabel publik netral
+  "Konten tambahan", dan berjarak aman dari tombol tujuan.
 - Preset idempotent: klik lagi tidak menggandakan dan tidak menimpa
-  slot/script yang sudah ada; hasilnya dilaporkan dibuat/dilewati dan
-  tercatat di audit log.
+  slot/script asli yang sudah ada; hasilnya dilaporkan
+  dibuat/dilewati dan tercatat di audit log. Slot preset lama yang
+  masih placeholder dibersihkan/diganti migration v1.7.0; slot berisi
+  script asli tidak dihapus atau dinonaktifkan paksa.
 - Slot preset berisi kode placeholder dan **tidak bisa diaktifkan**
   sebelum admin menempel script asli penyedia menggantikan placeholder
   (ditegakkan backend). Placeholder juga tidak pernah dirender ke
   pengunjung.
-- Landing hanya satu iklan ringan untuk member/orang yang mampir ke
-  halaman utama; pendapatannya tambahan pemilik dan tidak masuk pool
-  rekonsiliasi klik secara bawaan.
 - Catatan tiap slot berisi langkah mengambil script di dashboard
-  penyedia serta peringatan frequency cap, label iklan, dan jarak aman
-  dari tombol.
+  penyedia, pengungkapan model ke jaringan, kategori terlarang yang
+  dimatikan (judi/dewasa/crypto/pinjaman/mVAS/APK), frequency cap,
+  label publik, dan jarak aman dari tombol.
 - Panduan daftar Adsterra: [ADSTERRA_SIGNUP.md](ADSTERRA_SIGNUP.md).
   Urutan go-live: [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md).
 
