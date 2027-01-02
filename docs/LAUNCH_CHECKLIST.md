@@ -54,21 +54,29 @@ rekonsiliasi terbukti menghasilkan pendapatan nyata.
 - [ ] **[AKUN]** Daftar Adsterra mengikuti
       [ADSTERRA_SIGNUP.md](ADSTERRA_SIGNUP.md) (Monetag dan HilltopAds
       sudah dimiliki).
-- [ ] **[AKUN]** Verifikasi domain produksi di Monetag, HilltopAds,
-      dan Adsterra.
+- [ ] **[AKUN]** Verifikasi domain produksi di Monetag dan Adsterra
+      untuk preset aktif; HilltopAds hanya bila dipakai manual.
 - [ ] **[AKUN]** Ungkapkan model countdown 3 artikel + bagi hasil
       member ke tiap jaringan dan simpan persetujuannya sebelum
       memasang script.
 - [ ] **[AKUN]** Matikan kategori judi/dewasa/crypto/pinjaman/mVAS/APK
       di tiap jaringan; atur frequency cap format overlay.
-- [ ] **[KODE]** Panel Admin → Iklan → **Buat preset 3 penyedia**
-      (11 slot nonaktif tanpa popunder; landing tepat 1 iklan ringan), lalu tempel script asli per
-      slot menggantikan placeholder dan aktifkan satu per satu.
+- [ ] **[KODE]** Panel Admin → Iklan → **Buat preset rekomendasi**
+      (11 slot nonaktif: Artikel 1 Monetag Popunder + Adsterra Social
+      Bar + Native Banner; Artikel 2 Monetag Vignette + In-Page Push +
+      Adsterra Native Banner; Artikel 3 Monetag In-Page Push +
+      Adsterra Social Bar + Native Banner; Final Adsterra Direct
+      Link/Smartlink terpisah dari tombol tujuan; Landing tepat 1
+      Monetag Popunder ringan), lalu tempel script asli per slot
+      menggantikan placeholder dan aktifkan satu per satu.
 - [ ] **[KODE]** Uji alur penuh dari perangkat/jaringan lain: Artikel
       1 → 2 → 3 → Final → tujuan; iklan tidak menutup tombol, label
-      "Iklan" terlihat, URL tujuan tidak tampil sebelum tombol final.
-- [ ] Putuskan kebijakan popunder (preset bawaan tanpa popunder);
-      bila dipakai, ungkapkan ke jaringan dan batasi frekuensinya.
+      publik "Konten tambahan" terlihat, Direct Link final terpisah
+      dari tombol tujuan, URL tujuan tidak tampil sebelum tombol final.
+- [ ] Atur popunder Artikel 1 dan landing dengan frequency cap
+      paling ringan (landing disarankan maksimal 1 kali per pengunjung
+      per 24 jam); jangan memasang popunder kedua dari jaringan lain
+      sebelum hasil uji terukur, dan ungkapkan pemakaiannya ke jaringan.
 
 ## 5. Uji trafik kecil dan rekonsiliasi
 

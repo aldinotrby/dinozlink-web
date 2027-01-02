@@ -12,9 +12,10 @@ atau kode OTP akun Adsterra ke siapa pun.
 
 - Akun publisher Adsterra aktif atas nama pemilik DinozLink.
 - Domain produksi DinozLink terdaftar dan terverifikasi di Adsterra.
-- Empat unit iklan sesuai preset DinozLink siap disalin scriptnya:
-  Native (Artikel 1), Social Bar (Artikel 2), Interstitial
-  (Artikel 3), dan Native (Landing).
+- Unit iklan Adsterra sesuai preset DinozLink siap disalin scriptnya:
+  Social Bar + Native Banner (Artikel 1), Native Banner (Artikel 2),
+  Social Bar + Native Banner (Artikel 3), dan Direct Link/Smartlink
+  (Final, slot sponsor terpisah dari tombol tujuan).
 - Kategori iklan berbahaya dimatikan dan metode payout terisi.
 
 ## Titik mulai
@@ -49,19 +50,19 @@ atau kode OTP akun Adsterra ke siapa pun.
 7. Ungkapkan model DinozLink ke Adsterra sebelum script dipasang
    (lihat bagian pengungkapan di bawah). Simpan bukti persetujuannya.
 8. Buat unit iklan sesuai preset, satu per satu:
-   - **Artikel 1:** Add ad unit → **Native Banner**.
-   - **Artikel 2:** Add ad unit → **Social Bar**.
-   - **Artikel 3:** Add ad unit → **Interstitial**.
-   - **Landing:** Add ad unit → **Native Banner** (unit terpisah dari
-     Artikel 1 agar statistiknya tidak tercampur). Ini satu-satunya
-     iklan ringan di landing; pendapatannya tidak masuk pool
-     rekonsiliasi klik secara bawaan.
+   - **Artikel 1:** Add ad unit → **Social Bar** dan **Native Banner**.
+   - **Artikel 2:** Add ad unit → **Native Banner**.
+   - **Artikel 3:** Add ad unit → **Social Bar** dan **Native Banner**.
+   - **Final:** buat **Direct Link/Smartlink** hanya untuk slot sponsor
+     terpisah di bawah tombol tujuan; jangan menyamarkannya sebagai
+     tombol Lanjutkan/tujuan.
+   Landing memakai Monetag Popunder ringan, bukan unit Adsterra.
    Beri nama unit yang jelas, misalnya `DinozLink Artikel 1 Native`.
 9. Untuk tiap unit, salin scriptnya lalu tempel di DinozLink:
-   Panel Admin → Iklan → **Buat preset 3 penyedia** (bila belum) →
+   Panel Admin → Iklan → **Buat preset rekomendasi** (bila belum) →
    Edit slot Adsterra yang sesuai → ganti placeholder dengan script
    asli → simpan → aktifkan.
-10. Atur frequency cap format overlay (Social Bar/Interstitial)
+10. Atur frequency cap format overlay (Social Bar)
     secukupnya agar pengunjung tidak dibombardir, dan matikan kategori
     iklan di bagian berikutnya.
 11. Isi metode payout di pengaturan pembayaran dan lengkapi verifikasi
@@ -86,7 +87,8 @@ Sebelum script dipasang, sampaikan tertulis ke Adsterra (dan jaringan
 lain) bahwa DinozLink adalah layanan shortlink dengan alur pengunjung
 melewati 3 halaman artikel berhitung mundur (25/15/15 detik) lalu
 halaman final 5 detik sebelum tombol link tujuan, iklan tampil di
-halaman artikel/final/landing dengan label "Iklan" dan jarak aman dari
+halaman artikel/final/landing dengan label publik netral "Konten
+tambahan" dan jarak aman dari
 tombol lanjut, dan member publisher menerima bagi hasil tetap per klik
 valid setelah rekonsiliasi pendapatan jaringan. Tanyakan apakah model
 ini diizinkan dan format apa saja yang boleh dipakai. Jangan memasang
@@ -96,9 +98,12 @@ dianggap melanggar.
 Aturan yang selalu dijaga DinozLink:
 
 - Iklan tidak menyerupai tombol "Lanjut" atau tombol tujuan.
-- Direct Link/Smartlink tidak menyamar sebagai tombol navigasi.
-- Popunder belum dipakai pada preset bawaan; keputusan popunder ada di
-  pemilik dan harus diungkapkan juga ke jaringan bila nanti dipakai.
+- Direct Link/Smartlink final hanya slot sponsor terpisah dan tidak
+  menyamar sebagai tombol navigasi/tujuan.
+- Preset memakai Monetag Popunder di Artikel 1 dan tepat 1 Popunder
+  ringan di landing; pemakaian popunder diungkapkan ke jaringan,
+  frequency cap paling ringan, dan tidak ada popunder kedua dari
+  jaringan lain sebelum hasil uji terukur.
 - Klik pemilik sendiri tidak dihitung; jangan mengklik iklan sendiri.
 
 ## Setelah script terpasang

@@ -1,10 +1,10 @@
 # DinozLink
 
-![Versi](https://img.shields.io/badge/versi-1.6.3-0e8fa8)
+![Versi](https://img.shields.io/badge/versi-1.7.0-0e8fa8)
 
 DinozLink adalah platform shortlink termonetisasi untuk publisher Indonesia, terinspirasi model SafelinkU/ArahLink tetapi dibangun dengan statistik transparan, ledger saldo append-only, dan payout manual.
 
-> **Status:** v1.6.3 — dapat dijalankan dan diuji secara lokal. Domain produksi dan hosting **belum aktif**. Tarif member bawaan adalah **CPM Rp35.000 per 1.000 klik valid hasil rekonsiliasi (Rp35 per klik), berlaku sama untuk trafik dari negara mana pun**; earning hanya lahir setelah pendapatan penyedia iklan direkonsiliasi; rata-rata pool di atas Rp35/klik kandidat menyetujui semua klik; rata-rata Rp35 atau lebih rendah memakai kuota sebagian proporsional `floor(total pool / Rp70)` (minimal 1 klik bila pool positif). Minimum withdrawal bawaan **Rp50.000**. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+> **Status:** v1.7.0 — dapat dijalankan dan diuji secara lokal. Domain produksi dan hosting **belum aktif**. Tarif member bawaan adalah **CPM Rp35.000 per 1.000 klik valid hasil rekonsiliasi (Rp35 per klik), berlaku sama untuk trafik dari negara mana pun**; earning hanya lahir setelah pendapatan penyedia iklan direkonsiliasi; rata-rata pool di atas Rp35/klik kandidat menyetujui semua klik; rata-rata Rp35 atau lebih rendah memakai kuota sebagian proporsional `floor(total pool / Rp70)` (minimal 1 klik bila pool positif). Minimum withdrawal bawaan **Rp50.000**. Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
 ## Arsitektur
 
@@ -371,7 +371,7 @@ frontend sebagai `feature/frontend-*`, dan perubahan API + UI sebagai
 ## Dokumentasi lanjutan
 
 - [Validasi monetisasi dan ekonomi CPM](docs/MONETIZATION_VALIDATION.md) — shortlist jaringan/sponsor, risiko, model break-even, dan urutan uji.
-- [Preset iklan, admin, dan alur artikel](docs/ADMIN_ADS_FLOW.md) — preset 3 penyedia per artikel tanpa popunder, slot iklan panel admin, dan alur 3 artikel + final.
+- [Preset iklan, admin, dan alur artikel](docs/ADMIN_ADS_FLOW.md) — preset rekomendasi Monetag + Adsterra 4 halaman + 1 Popunder ringan di landing, slot iklan panel admin, dan alur 3 artikel + final.
 - [Panduan daftar Adsterra](docs/ADSTERRA_SIGNUP.md) — langkah pendaftaran publisher, verifikasi domain, unit iklan sesuai preset, kategori yang dimatikan, dan pengungkapan model ke jaringan.
 - [Checklist go-live](docs/LAUNCH_CHECKLIST.md) — urutan domain/VPS, email domain, keamanan, preset iklan, uji trafik kecil, rekonsiliasi, dan payout, dengan penanda yang butuh uang/akun pemilik.
 - [Anti-fraud klik](docs/ANTI_FRAUD.md) — deduplikasi 1 klik terhitung per link per pengunjung per 24 jam berlapis IP/perangkat/fingerprint.
