@@ -4,6 +4,39 @@ Semua perubahan penting DinozLink dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan penomoran versi
 mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.7.0] - 2027-01-02
+
+Preset rekomendasi 4 halaman + landing.
+
+### Diubah
+
+- Preset menjadi 11 slot: Artikel 1 Monetag Popunder + Adsterra
+  Social Bar + Native Banner; Artikel 2 Monetag Vignette + In-Page
+  Push + Adsterra Native Banner; Artikel 3 Monetag In-Page Push +
+  Adsterra Social Bar + Native Banner; Final Adsterra Direct
+  Link/Smartlink sebagai slot sponsor terpisah dari tombol tujuan;
+  Landing tepat 1 Monetag Popunder skala ringan.
+- Popunder landing wajib frequency cap paling ringan, disarankan
+  maksimal 1 kali per pengunjung per 24 jam, tidak mengganggu
+  navigasi/login, dan pendapatannya tetap di luar pool validasi klik.
+- HilltopAds tidak dipakai di preset baru, tetapi tetap tersedia
+  sebagai pilihan platform manual dan rekonsiliasi/payout.
+- Tombol preset menjadi **Buat preset rekomendasi**, tetap idempotent
+  dan tidak menimpa script asli admin. Migration membersihkan slot
+  preset lama yang masih placeholder/kosong dan menyusun preset baru;
+  slot berisi script asli tidak dihapus/dinonaktifkan paksa.
+- Catatan slot memuat langkah ambil script, frequency cap, larangan
+  popunder kedua dari jaringan lain sebelum uji, pemisahan Direct
+  Link dari tombol tujuan, kategori terlarang, dan pengungkapan model
+  ke jaringan. Bahasa publik/member tetap netral.
+
+### Catatan upgrade
+
+Jalankan `git pull origin main`, lalu di `backend` jalankan
+`php artisan migrate` (bukan `migrate:fresh`), kemudian restart
+backend dan frontend. Setelah itu buka Panel Admin → Iklan untuk
+memeriksa matriks preset sebelum menempel script asli.
+
 ## [1.6.3] - 2027-01-01
 
 Keterangan negara pada tarif member.
